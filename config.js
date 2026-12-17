@@ -7,9 +7,9 @@
 const SITE = {
   name: "Богдан Ходыкин",                              // имя (раздел «Обо мне»)
   flUrl: "https://www.fl.ru/users/bogdanxodykin20",   // профиль на FL.ru (ссылка в шапке и контактах)
-  telegramUrl: "https://t.me/username",               // ссылка на Telegram (пока заглушка)
-  telegramHandle: "@username",                        // ник для отображения (пока заглушка)
-  email: "you@example.com",                           // почта (пока заглушка)
+  telegramUrl: "https://t.me/asssdqwe173",            // ссылка на Telegram
+  telegramHandle: "@asssdqwe173",                     // ник для отображения
+  email: "bogdan.xodykin.n2@mail.ru",                 // почта
 };
 
 /* --- 2. Цены для калькулятора ------------------------------
