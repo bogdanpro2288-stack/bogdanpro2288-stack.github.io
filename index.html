@@ -39,6 +39,7 @@
       <nav class="nav" id="nav" aria-label="Основная навигация">
         <a href="services.html">Услуги</a>
         <a href="works.html">Работы</a>
+        <a href="code-audit.html">Код-аудит</a>
         <a href="services.html#calculator">Калькулятор</a>
         <a href="about.html">Обо мне</a>
         <a href="contacts.html">Контакты</a>
@@ -174,6 +175,42 @@ dp = <span class="tok-cls">Dispatcher</span>()
 
         <div class="section-more reveal">
           <a class="btn btn-ghost" href="services.html">Все услуги, цены и калькулятор <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="free-tool">
+      <div class="container">
+        <div class="tool-promo reveal">
+          <div class="tool-promo-content">
+            <span class="eyebrow">Бесплатный инструмент</span>
+            <h2>Код-аудит: найдите ошибки и уязвимости до запуска</h2>
+            <p>Вставьте фрагмент кода на JavaScript, HTML или Python — инструмент проверит его по типовым правилам безопасности, покажет проблемные строки и подскажет, как исправить. Работает прямо в браузере: код никуда не отправляется.</p>
+            <div class="hero-actions">
+              <a class="btn btn-primary btn-lg" href="code-audit.html">Открыть Код-аудит <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg></a>
+            </div>
+            <ul class="hero-points tool-promo-points">
+              <li><svg class="icon check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Работает локально</li>
+              <li><svg class="icon check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Без регистрации</li>
+              <li><svg class="icon check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>JS, HTML, Python</li>
+            </ul>
+          </div>
+          <div class="tool-promo-visual" aria-hidden="true">
+            <div class="promo-window">
+              <div class="code-bar">
+                <span class="dot dot-red"></span>
+                <span class="dot dot-yellow"></span>
+                <span class="dot dot-green"></span>
+                <span class="code-file">audit.js</span>
+              </div>
+              <div class="promo-lines">
+                <div class="promo-finding promo-finding--red"><span></span>eval(userInput)</div>
+                <div class="promo-finding promo-finding--amber"><span></span>innerHTML = userInput</div>
+                <div class="promo-finding promo-finding--green"><span></span>textContent = userInput</div>
+                <div class="promo-finding promo-finding--red"><span></span>apiKey = "secret..."</div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>

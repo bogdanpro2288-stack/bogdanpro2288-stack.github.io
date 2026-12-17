@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' 'unsafe-inline' file:; img-src 'self' data: file:; font-src 'self' file:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Код-аудит онлайн — бесплатная проверка кода на уязвимости | Богдан Ходыкин</title>
+  <meta name="description" content="Бесплатный инструмент для проверки JavaScript, HTML и Python кода на типичные ошибки и уязвимости. Работает прямо в браузере: код никуда не отправляется.">
+  <link rel="canonical" href="https://bogdanpro2288-stack.github.io/code-audit.html">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:site_name" content="Богдан Ходыкин">
+  <meta property="og:title" content="Код-аудит онлайн — бесплатная проверка кода на уязвимости">
+  <meta property="og:description" content="Проверьте JavaScript, HTML и Python код на типичные ошибки и уязвимости прямо в браузере. Бесплатно и без отправки кода на сервер.">
+  <meta property="og:url" content="https://bogdanpro2288-stack.github.io/code-audit.html">
+  <meta property="og:image" content="https://bogdanpro2288-stack.github.io/assets/og-cover.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Богдан Ходыкин — сайты, скрипты и Telegram-боты">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#070a16">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="code-audit.css">
+  <script src="js-init.js"></script>
+</head>
+<body>
+
+  <div class="bg-decor" aria-hidden="true"></div>
+
+  <header class="site-header" id="header">
+    <div class="container header-inner">
+      <a class="fl-link" data-link="flUrl" href="https://www.fl.ru/users/bogdanxodykin20" target="_blank" rel="noopener noreferrer" aria-label="Профиль Богдана Ходыкина на FL.ru — откроется в новой вкладке">
+        <span class="fl-mark" aria-hidden="true">FL</span>
+        <span class="fl-text">Профиль на <strong>FL.ru</strong></span>
+        <svg class="icon fl-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+      </a>
+
+      <nav class="nav" id="nav" aria-label="Основная навигация">
+        <a href="services.html">Услуги</a>
+        <a href="works.html">Работы</a>
+        <a href="code-audit.html" class="is-current" aria-current="page">Код-аудит</a>
+        <a href="services.html#calculator">Калькулятор</a>
+        <a href="about.html">Обо мне</a>
+        <a href="contacts.html">Контакты</a>
+        <a class="nav-cta-mobile btn btn-primary" data-link="telegramUrl" href="https://t.me/asssdqwe173" target="_blank" rel="noopener noreferrer">Написать в Telegram</a>
+      </nav>
+
+      <div class="header-actions">
+        <a class="btn btn-primary btn-sm header-cta" data-link="telegramUrl" href="https://t.me/asssdqwe173" target="_blank" rel="noopener noreferrer">
+          Написать мне
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+        </a>
+        <button class="nav-toggle" id="navToggle" type="button" aria-label="Открыть меню" aria-expanded="false" aria-controls="nav">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-hero">
+      <div class="container">
+        <div class="section-head reveal">
+          <nav class="breadcrumbs" aria-label="Хлебные крошки">
+            <a href="index.html">Главная</a>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">Код-аудит</span>
+          </nav>
+          <span class="eyebrow">Бесплатный инструмент</span>
+          <h1>Код-аудит онлайн</h1>
+          <p>Найдите типичные ошибки и потенциальные уязвимости в коде до публикации. Вставьте фрагмент на JavaScript, HTML или Python — проверка пройдёт прямо в браузере, без отправки кода на сервер.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section audit-section" id="audit">
+      <div class="container">
+        <div class="audit-layout">
+          <div class="audit-editor reveal">
+            <div class="audit-toolbar">
+              <label class="audit-lang" for="auditLang">
+                Язык
+                <select id="auditLang">
+                  <option value="auto">Определить автоматически</option>
+                  <option value="js">JavaScript</option>
+                  <option value="html">HTML</option>
+                  <option value="python">Python</option>
+                </select>
+              </label>
+              <div class="audit-toolbar-actions">
+                <button class="btn btn-ghost btn-sm" type="button" id="auditSample">Пример с ошибками</button>
+                <button class="btn btn-ghost btn-sm" type="button" id="auditClear">Очистить</button>
+              </div>
+            </div>
+
+            <label class="sr-only" for="auditCode">Код для проверки</label>
+            <textarea class="audit-code" id="auditCode" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Вставьте сюда фрагмент кода на JavaScript, HTML или Python..."></textarea>
+
+            <div class="audit-editor-foot">
+              <span class="audit-meta" id="auditMeta">Строк: 0 · Символов: 0</span>
+              <button class="btn btn-primary" type="button" id="auditRun">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>
+                Проверить код
+              </button>
+            </div>
+            <p class="audit-privacy">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+              Код обрабатывается локально в вашем браузере и никуда не отправляется. Ctrl+Enter — быстрый запуск проверки.
+            </p>
+          </div>
+
+          <aside class="audit-results reveal" style="--d:.08s" aria-label="Результаты проверки">
+            <div class="audit-summary audit-summary--empty" id="auditSummary" aria-live="polite">
+              <span class="audit-summary-badge">Готов к работе</span>
+              <h2>Проверьте код на типичные уязвимости</h2>
+              <p>Вставьте фрагмент кода слева и нажмите «Проверить код». Или нажмите «Пример с ошибками», чтобы посмотреть, как работает анализ.</p>
+            </div>
+            <div class="audit-findings" id="auditFindings"></div>
+          </aside>
+        </div>
+
+        <div class="audit-disclaimer reveal">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>
+          <p><strong>Важно:</strong> инструмент выполняет статическую проверку по типовым правилам и не заменяет полноценный аудит безопасности. Он не запускает код, не сканирует сайты по ссылке и не гарантирует отсутствие всех уязвимостей — логику приложения и настройки сервера стоит проверять отдельно.</p>
+        </div>
+
+        <div class="audit-help reveal">
+          <div>
+            <h3>Нашли проблему, но не знаете, как исправить?</h3>
+            <p>Напишите в Telegram — посмотрю код, объясню простыми словами и помогу закрыть уязвимость.</p>
+          </div>
+          <a class="btn btn-primary" data-link="telegramUrl" href="https://t.me/asssdqwe173" target="_blank" rel="noopener noreferrer">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+            Написать в Telegram
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="how-it-works">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="eyebrow">Как это работает</span>
+          <h2>Три шага до понятного отчёта</h2>
+          <p>Ни регистрации, ни установки, ни отправки данных. Всё выполняется у вас в браузере.</p>
+        </div>
+
+        <div class="steps-grid audit-steps">
+          <article class="step-card reveal">
+            <span class="step-num">1</span>
+            <h3>Вставьте код</h3>
+            <p>Фрагмент JavaScript, HTML-страницы или Python-скрипта. Язык можно выбрать вручную или оставить автоопределение.</p>
+          </article>
+          <article class="step-card reveal" style="--d:.08s">
+            <span class="step-num">2</span>
+            <h3>Нажмите «Проверить код»</h3>
+            <p>Анализатор прогонит код по десяткам правил: опасные функции, утечка секретов, XSS, SQL-инъекции, небезопасные настройки.</p>
+          </article>
+          <article class="step-card reveal" style="--d:.16s">
+            <span class="step-num">3</span>
+            <h3>Получите отчёт</h3>
+            <p>Каждая находка содержит уровень риска, номер строки, объяснение и конкретный совет по исправлению. Отчёт можно скопировать.</p>
+          </article>
+        </div>
+
+        <div class="audit-scope-list reveal">
+          <div class="audit-scope">
+            <strong>JavaScript</strong>
+            <span>eval и new Function, innerHTML, секреты в коде, localStorage, postMessage, отладочный вывод.</span>
+          </div>
+          <div class="audit-scope">
+            <strong>HTML</strong>
+            <span>Inline-обработчики, target="_blank" без noopener, iframe без sandbox, javascript:-ссылки, отсутствие CSP, встроенные скрипты.</span>
+          </div>
+          <div class="audit-scope">
+            <strong>Python</strong>
+            <span>eval/exec, shell=True и os.system, SQL-инъекции, pickle/yaml.load, verify=False, debug=True, слабые хеши, запросы без timeout.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="cta">
+      <div class="container">
+        <div class="contact-panel reveal">
+          <div class="contact-glow" aria-hidden="true"></div>
+          <span class="eyebrow">Контакты</span>
+          <h2>Есть задача? Давайте обсудим</h2>
+          <p>Напишите пару слов о том, что нужно сделать. Отвечу, задам уточняющие вопросы и предложу решение со сроком и стоимостью.</p>
+          <div class="contact-actions">
+            <a class="btn btn-primary btn-lg" data-link="telegramUrl" href="https://t.me/asssdqwe173" target="_blank" rel="noopener noreferrer">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+              <span>Telegram</span>
+              <span class="btn-sub" data-text="telegramHandle">@asssdqwe173</span>
+            </a>
+            <a class="btn btn-ghost btn-lg" data-link="email" href="mailto:bogdan.xodykin.n2@mail.ru">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>
+              <span data-text="email">bogdan.xodykin.n2@mail.ru</span>
+            </a>
+          </div>
+          <p class="contact-note">Обычно отвечаю в течение дня. Можно писать сразу с примерами или ссылками — так быстрее пойму задачу.</p>
+          <p class="privacy-note"><a href="privacy.html">Политика конфиденциальности</a></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="config.js" defer></script>
+  <script src="script.js" defer></script>
+  <script src="code-audit.js" defer></script>
+</body>
+</html>
