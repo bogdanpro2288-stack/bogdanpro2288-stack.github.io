@@ -226,6 +226,11 @@
       cnt(/\bnullptr\b/g) * 3 +
       cnt(/\b(?:vector|map|set|unique_ptr|shared_ptr|optional|string)\s*</g) * 2 +
       cnt(/\b(?:int|void)\s+main\s*\(/g) * 3 +
+      cnt(/\bnew\s+[A-Za-z_]\w*/g) * 3 +
+      cnt(/\bdelete(?:\s*\[\s*\])?\s+[A-Za-z_]\w*/g) * 2 +
+      cnt(/\bstruct\s+\w+\s*\{/g) * 3 +
+      cnt(/\b(?:void|int|double|float|char|bool|long)\s+\w+\s*\([^)]*\)\s*[{;]/g) * 2 +
+      cnt(/\b[A-Za-z_]\w*\s*\*\s*\w+\s*\(/g) * 2 +
       cnt(/::/g);
 
     scores.c =
@@ -233,6 +238,8 @@
       cnt(/\b(?:printf|scanf|fprintf|sprintf|snprintf|fscanf|puts|gets)\s*\(/g) * 3 +
       cnt(/\b(?:malloc|calloc|realloc|free)\s*\(/g) * 3 +
       cnt(/\btypedef\s+struct\b/g) * 3 +
+      cnt(/\bstruct\s+\w+\s*\{/g) * 2 +
+      cnt(/\b(?:void|int|double|float|char|bool|long)\s+\w+\s*\([^)]*\)\s*\{/g) * 2 +
       cnt(/\bint\s+main\s*\(/g) * 2;
     // Если включён C++, явно видимые std::/cout/using namespace перевешивают C
     if (scores.cpp >= 8 && scores.cpp > scores.c) scores.c *= 0.5;

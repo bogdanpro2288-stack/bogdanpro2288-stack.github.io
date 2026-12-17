@@ -12,6 +12,47 @@
   const ALL_WITH_HTML = ["js", "ts", "python", "cpp", "c", "csharp", "java", "php", "go", "rust", "html", "sql"];
   const CODE_LANGS = ["js", "ts", "python", "cpp", "c", "csharp", "java", "php", "go", "rust"];
 
+  /* ---------- Вспомогательные функции для сложных C++-правил ---------- */
+  function escapeRx(value) {
+    return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+
+  // Ищет закрывающую скобку блока, пропуская строки, символы и комментарии
+  function findBlockEnd(code, openIndex) {
+    let depth = 0;
+    for (let i = openIndex; i < code.length; i++) {
+      const ch = code[i];
+      if (ch === '"' || ch === "'") {
+        const quote = ch;
+        i++;
+        while (i < code.length) {
+          if (code[i] === "\\") { i += 2; continue; }
+          if (code[i] === quote) break;
+          i++;
+        }
+        continue;
+      }
+      if (ch === "/" && code[i + 1] === "/") {
+        const nl = code.indexOf("\n", i);
+        if (nl === -1) return code.length - 1;
+        i = nl;
+        continue;
+      }
+      if (ch === "/" && code[i + 1] === "*") {
+        const end = code.indexOf("*/", i + 2);
+        if (end === -1) return code.length - 1;
+        i = end + 1;
+        continue;
+      }
+      if (ch === "{") depth++;
+      else if (ch === "}") {
+        depth--;
+        if (depth === 0) return i;
+      }
+    }
+    return code.length - 1;
+  }
+
   window.CODE_AUDIT_RULES = [
     /* ================= ОБЩИЕ ПРАВИЛА ================= */
     {
@@ -422,6 +463,177 @@
       re: /\busing\s+namespace\s+\w+\s*;/g,
       message: "Привет! using namespace std; в глобальной области подключает сотни имён и может приводить к неоднозначностям и конфликтам в больших проектах.",
       advice: "Лучше пиши std:: явно или подключай конкретные имена: using std::cout; using std::string;.",
+    },
+    {
+      id: "cpp-uninitialized-local",
+      langs: CPP_C,
+      severity: "critical",
+      title: "Ой, кажись, переменная не инициализирована перед использованием",
+      find: function (code) {
+        const out = [];
+        const re = /(?:^|[;{}\n])[ \t]*(?:const\s+)?(?:(?:unsigned|signed|long|short)\s+)*(?:int|double|float|char|bool|size_t|ssize_t|long|short)[ \t]+([A-Za-z_]\w*)[ \t]*;/g;
+        let m;
+        while ((m = re.exec(code))) {
+          const name = m[1];
+          const nameIdx = m.index + m[0].lastIndexOf(name);
+          const nm = escapeRx(name);
+          const rest = code.slice(nameIdx + name.length, nameIdx + name.length + 6000);
+          const assign = new RegExp(
+            "(?<![.>\\w])" + nm + "\\s*=(?!=)|\\bcin\\s*>>\\s*" + nm + "\\b|(?:scanf|fscanf|sscanf)\\s*\\([^;]*&\\s*" + nm + "\\b|\\b" + nm + "\\s*\\("
+          );
+          const readModify = new RegExp(
+            "(?<![.>\\w])" + nm + "\\s*(?:\\+=|-=|\\*=|\\/=|%=|<<=|>>=|&=|\\|=|\\^=|\\+\\+|--)|(?:\\+\\+|--)\\s*" + nm + "\\b"
+          );
+          const a = rest.search(assign);
+          const r = rest.search(readModify);
+          if (r >= 0 && (a < 0 || r < a)) out.push(nameIdx);
+        }
+        return out;
+      },
+      message: "Смотри: локальная переменная объявлена без начального значения, а потом к ней сразу прибавляют или её меняют (например, total += ...). Внутри неё в этот момент лежит случайный мусор — результат непредсказуем, это неопределённое поведение.",
+      advice: "Сразу задавай начальное значение: double total = 0.0; (или int count = 0;, bool flag = false;). Хорошая привычка — инициализировать все локальные переменные при объявлении.",
+    },
+    {
+      id: "cpp-assignment-in-condition",
+      langs: ["cpp", "c", "js", "ts", "java", "csharp", "php"],
+      severity: "warning",
+      title: "Ой, кажись, в условии присваивание = вместо сравнения ==",
+      find: function (code) {
+        const out = [];
+        const re = /\b(?:if|while)\s*\(/g;
+        let m;
+        while ((m = re.exec(code))) {
+          const open = code.indexOf("(", m.index);
+          let depth = 0;
+          let end = -1;
+          for (let i = open; i < code.length; i++) {
+            if (code[i] === "(") depth++;
+            else if (code[i] === ")") {
+              depth--;
+              if (depth === 0) { end = i; break; }
+            }
+          }
+          if (end < 0) continue;
+          const cond = code.slice(open + 1, end).replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '""');
+          if (/(^|[^=!<>+\-*/%&|^])=(?!=|>)/.test(cond)) out.push(m.index);
+        }
+        return out;
+      },
+      message: "Ой, в условии стоит одиночное = — это присваивание, а не сравнение. Оно изменит переменную и почти всегда даст не тот результат, который ты ждёшь. Например, if (status = 1) всегда истинно и заодно перезаписывает status.",
+      advice: "Замени = на == (или === в JS/TS). Если присваивание в условии действительно нужно, вынеси его отдельной строкой перед if и оберни в дополнительные скобки.",
+    },
+    {
+      id: "cpp-memory-leak-new",
+      langs: CPP_C,
+      severity: "warning",
+      title: "Ой, кажись, тут утечка памяти: new без delete",
+      find: function (code) {
+        const out = [];
+        const re = /\b(?:[A-Za-z_]\w*(?:::\w+)*(?:\s*<[^>\n]+>)?)\s*\*\s*(?:const\s+)?([A-Za-z_]\w*)\s*=\s*new\b|(?<![=!<>+\-*/%])\b([A-Za-z_]\w*)\s*=\s*new\b/g;
+        let m;
+        while ((m = re.exec(code))) {
+          const name = m[1] || m[2];
+          if (!name) continue;
+          const nm = escapeRx(name);
+          const after = code.slice(m.index);
+          const del = new RegExp("\\bdelete(?:\\s*\\[\\s*\\])?\\s*" + nm + "\\b");
+          const ret = new RegExp("\\breturn\\s+" + nm + "\\b");
+          const smart = new RegExp("(?:unique_ptr|shared_ptr)\\s*<[^>]*>\\s*\\w*\\s*[\\(=]\\s*&?" + nm + "\\b");
+          if (del.test(after) || ret.test(after) || smart.test(after)) continue;
+          out.push(m.index + m[0].lastIndexOf(name));
+        }
+        return out;
+      },
+      message: "Привет! Кажись, объект создан через new, но нигде не видно delete для этого указателя. Память останется занятой до конца программы — это утечка. В цикле или на сервере такие утечки быстро съедают всю память.",
+      advice: "Удаляй объект через delete (или delete[] для массивов) на всех путях выхода или используй умные указатели std::unique_ptr / std::shared_ptr и std::make_unique.",
+    },
+    {
+      id: "cpp-possible-null-deref",
+      langs: CPP_C,
+      severity: "critical",
+      title: "Ой, кажись, указатель может быть nullptr, а его уже разыменовывают",
+      find: function (code) {
+        const out = [];
+        const re = /\b(?:const\s+)?[A-Za-z_]\w*(?:::\w+)*(?:\s*<[^>\n]+>)?\s*\*\s*(?:const\s+)?([A-Za-z_]\w*)\s*=\s*([^;\n]+);/g;
+        let m;
+        while ((m = re.exec(code))) {
+          const name = m[1];
+          const rhs = (m[2] || "").trim();
+          if (!rhs || /\bnew\b|^\s*&|^\s*nullptr\b|^\s*this\b/.test(rhs)) continue;
+          const eq = m[0].indexOf("=");
+          const nameIdx = m.index + m[0].lastIndexOf(name, eq);
+          const nm = escapeRx(name);
+          const after = code.slice(m.index + m[0].length);
+          const deref = new RegExp("\\b" + nm + "\\s*->|\\*\\s*" + nm + "\\b|\\(\\s*\\*\\s*" + nm + "\\s*\\)");
+          const dm = deref.exec(after);
+          if (!dm) continue;
+          const beforeUse = after.slice(0, dm.index);
+          const checked = new RegExp(
+            "\\bif\\s*\\([^)]*\\b" + nm + "\\b[^)]*\\)|\\b" + nm + "\\s*(?:!=|==)\\s*nullptr\\b|\\bnullptr\\s*(?:!=|==)\\s*" + nm + "\\b|\\bif\\s*\\(\\s*!\\s*" + nm + "\\b|\\bassert\\s*\\(\\s*" + nm + "\\b"
+          );
+          if (checked.test(beforeUse)) continue;
+          out.push(nameIdx);
+        }
+        return out;
+      },
+      message: "Ой, кажись, указатель получили из функции (например, getHall или поиска), а потом сразу вызывают у него метод через -> или разыменовывают без проверки. Такая функция вполне может вернуть nullptr — и тогда программа упадёт.",
+      advice: "Проверь указатель перед использованием: if (hall == nullptr) { ... return; } — и только потом вызывай hall->....",
+    },
+    {
+      id: "cpp-rule-of-three",
+      langs: ["cpp"],
+      severity: "critical",
+      title: "Ой, кажись, нарушено правило трёх — память может освободиться дважды",
+      find: function (code) {
+        const out = [];
+        const re = /(?:^|\n)[ \t]*(?:typedef\s+)?(?:struct|class)\s+(\w+)\s*(?::[^{\n]*)?\{/g;
+        let m;
+        while ((m = re.exec(code))) {
+          const className = m[1];
+          const open = m.index + m[0].lastIndexOf("{");
+          const end = findBlockEnd(code, open);
+          if (end <= open) continue;
+          const body = code.slice(open + 1, end);
+          const hasDestructor = /~\s*\w+\s*\(/.test(body);
+          if (!hasDestructor) continue;
+          const rawPtr = /(?:^|\n)[ \t]*(?:(?:const|volatile)\s+)*(?:[A-Za-z_]\w*::)*[A-Za-z_]\w*(?:\s*<[^>\n]*>)?\s*\*\s*(?:const\s+)?[A-Za-z_]\w*\s*(?:\[[^\]\n]*\])?\s*;/;
+          if (!rawPtr.test(body)) continue;
+          const esc = escapeRx(className);
+          const copyCtor = new RegExp("(?<!~)\\b" + esc + "\\s*\\(\\s*(?:const\\s+)?" + esc + "\\s*&");
+          const copyAssign = /\boperator\s*=\s*\(/;
+          if (copyCtor.test(body) && copyAssign.test(body)) continue;
+          const nameIdx = m.index + m[0].indexOf(className);
+          out.push(nameIdx);
+        }
+        return out;
+      },
+      message: "Привет! Кажись, у этой структуры/класса есть сырой указатель и свой деструктор (delete/delete[]), но не определены конструктор копирования и оператор присваивания. При копировании (например, vector.push_back) указатель просто копируется: оба объекта указывают на одну память, а потом оба её освобождают — получается double free и обращение к уже удалённой памяти.",
+      advice: "Правило трёх/пяти: либо напиши конструктор копирования и operator= с глубокой копией (или явно запрети копирование через = delete), либо используй std::string / std::unique_ptr и убери ручные new/delete — тогда правило трёх не нужно.",
+    },
+    {
+      id: "cpp-return-pointer-to-container",
+      langs: ["cpp"],
+      severity: "critical",
+      title: "Ой, кажись, функция возвращает указатель на элемент контейнера — он может стать висячим",
+      find: function (code) {
+        const out = [];
+        const loopRe = /\bfor\s*\(\s*(?:const\s+)?(?:auto|[A-Za-z_][\w:<>]*)\s*&\s*([A-Za-z_]\w*)\s*:\s*[A-Za-z_][\w.>]*\s*\)\s*\{/g;
+        let m;
+        while ((m = loopRe.exec(code))) {
+          const varName = m[1];
+          const open = m.index + m[0].lastIndexOf("{");
+          const end = findBlockEnd(code, open);
+          const body = code.slice(open + 1, end);
+          const retRe = new RegExp("\\breturn\\s*&\\s*" + escapeRx(varName) + "\\s*;", "g");
+          let r;
+          while ((r = retRe.exec(body))) out.push(open + 1 + r.index);
+        }
+        const direct = /\breturn\s*&\s*[A-Za-z_][\w.]*\s*(?:\[[^\]\n]+\]|\.(?:front|back|at)\s*\([^)\n]*\))\s*;/g;
+        while ((m = direct.exec(code))) out.push(m.index + m[0].indexOf("return"));
+        return out;
+      },
+      message: "Ой, кажись, функция возвращает указатель на элемент вектора/контейнера. Такой указатель живёт только пока элемент на месте: после erase, push_back с перевыделением памяти или уничтожения контейнера он становится висячим, и обращение к нему — неопределённое поведение.",
+      advice: "Лучше возвращать значение (копию) или индекс/итератор с понятным временем жизни. Если без указателя никак — не удаляй элемент, пока указатель ещё может использоваться, и явно опиши это в комментарии.",
     },
     {
       id: "c-sizeof-loop",
