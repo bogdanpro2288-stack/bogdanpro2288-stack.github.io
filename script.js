@@ -181,9 +181,10 @@
 
     const projects = typeof PROJECTS !== "undefined" && Array.isArray(PROJECTS) ? PROJECTS : [];
 
-    // Короткая подборка на главной
+    // Короткая подборка на главной: только готовые работы, без слота-приглашения
     if (previewGrid) {
-      paintWorks(previewGrid, projects.slice(0, 3));
+      const readyProjects = projects.filter((p) => p.status !== "open");
+      paintWorks(previewGrid, readyProjects.slice(0, 3));
     }
 
     // Полный список с фильтром на странице «Работы»

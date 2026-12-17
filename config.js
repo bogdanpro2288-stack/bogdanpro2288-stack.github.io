@@ -75,26 +75,6 @@ const PROJECTS = [
     linkText: "Открыть инструмент",
   },
   {
-    category: "web",
-    status: "ready",
-    title: "Сайт-портфолио фрилансера",
-    description:
-      "Многостраничный сайт-портфолио: главная, услуги с калькулятором стоимости, работы, обо мне, контакты и политика конфиденциальности. Свёрстан с нуля на HTML, CSS и JavaScript, без конструкторов и сборки.",
-    tags: ["HTML", "CSS", "JavaScript"],
-    link: "index.html",
-    linkText: "Открыть сайт",
-  },
-  {
-    category: "code",
-    status: "ready",
-    title: "Калькулятор стоимости заказа",
-    description:
-      "Интерактивный расчёт ориентировочной цены и срока: тип задачи, сложность и срочность. Умеет собрать готовую заявку и скопировать её в буфер обмена.",
-    tags: ["JavaScript", "Логика", "UI"],
-    link: "services.html#calculator",
-    linkText: "Попробовать",
-  },
-  {
     category: "bot",
     status: "open",
     title: "Здесь может быть ваш проект",

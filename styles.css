@@ -2572,3 +2572,9 @@ h1, h2, h3, p, ul {
     max-width: 100%;
   }
 }
+
+/* Подборка работ на главной: центрируем карточки, если их мало */
+#worksPreview {
+  grid-template-columns: repeat(auto-fit, minmax(280px, 380px));
+  justify-content: center;
+}
