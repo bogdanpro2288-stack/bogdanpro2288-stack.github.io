@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' 'unsafe-inline' file:; img-src 'self' data: file:; font-src 'self' file:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' 'wasm-unsafe-eval' file:; style-src 'self' 'unsafe-inline' file:; img-src 'self' data: file:; font-src 'self' file:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Код-аудит онлайн — проверка кода на ошибки и уязвимости (12 языков) | Богдан Ходыкин</title>
-  <meta name="description" content="Бесплатный инструмент для проверки кода на 12 языках: JavaScript, TypeScript, Python, C++, C#, C, Java, PHP, Go, Rust, HTML и SQL. Сам определит язык, найдёт ошибки и уязвимости, объяснит простыми словами. Работает в браузере.">
+  <meta name="description" content="Бесплатный инструмент для проверки кода на 12 языках: JavaScript, TypeScript, Python, C++, C#, C, Java, PHP, Go, Rust, HTML и SQL. AST-парсер tree-sitter, 140 правил, CWE-ссылки и объяснения простыми словами. Работает в браузере.">
   <link rel="canonical" href="https://bogdanpro2288-stack.github.io/code-audit.html">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="ru_RU">
@@ -70,7 +70,7 @@
           </nav>
           <span class="eyebrow">Бесплатный инструмент</span>
           <h1>Код-аудит онлайн</h1>
-          <p>12 языков: JavaScript, TypeScript, Python, C++, C#, C, Java, PHP, Go, Rust, HTML и SQL. Вставь фрагмент кода — сначала определю язык и уверенность, а потом найду ошибки, баги и уязвимости. Всё происходит прямо в браузере, код никуда не отправляется.</p>
+          <p>12 языков: JavaScript, TypeScript, Python, C++, C#, C, Java, PHP, Go, Rust, HTML и SQL. Вставь фрагмент кода — сначала определю язык и уверенность, потом разберу код настоящим AST-парсером tree-sitter и проверю по базе правил. Всё происходит прямо в браузере, код никуда не отправляется.</p>
         </div>
       </div>
     </section>
@@ -165,7 +165,7 @@
           <article class="step-card reveal" style="--d:.08s">
             <span class="step-num">2</span>
             <h3>Нажми «Проверить код»</h3>
-            <p>Анализатор прогонит код по десяткам правил: опасные функции, утечка секретов, XSS, SQL-инъекции, баги циклов и деления, ошибки компиляции.</p>
+            <p>AST-парсер tree-sitter проверит синтаксис по-настоящему, а база из 140 правил (JSON по языкам) — опасные функции, утечки секретов, XSS, SQL-инъекции, баги циклов, памяти и деления.</p>
           </article>
           <article class="step-card reveal" style="--d:.16s">
             <span class="step-num">3</span>
@@ -189,7 +189,7 @@
           <span class="audit-lang-pill">HTML</span>
           <span class="audit-lang-pill">SQL</span>
         </div>
-        <p class="audit-langs-note reveal">Для каждого языка — свой набор правил: от XSS и SQL-инъекций до целочисленного деления, утечек памяти и опасных команд. Язык определяется автоматически по синтаксису, а уверенность показывается в отчёте.</p>
+        <p class="audit-langs-note reveal">Для каждого языка — своя JSON-база правил (всего 140 уникальных): от XSS и SQL-инъекций до целочисленного деления, утечек памяти и опасных команд. Сначала язык определяется автоматически с показом уверенности, затем код разбирает AST-парсер tree-sitter, а находки получают категорию, важность и ссылку CWE.</p>
       </div>
     </section>
 
@@ -222,7 +222,6 @@
 
   <script src="config.js" defer></script>
   <script src="script.js" defer></script>
-  <script src="code-audit-rules.js" defer></script>
-  <script src="code-audit.js" defer></script>
+  <script type="module" src="code-audit.js"></script>
 </body>
 </html>

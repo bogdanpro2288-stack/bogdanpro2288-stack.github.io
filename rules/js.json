@@ -1,0 +1,210 @@
+{
+ "language": "js",
+ "label": "JavaScript",
+ "grammar": "vendor/grammars/javascript.wasm",
+ "version": 2,
+ "rules": [
+  {
+   "id": "syntax-error",
+   "category": "syntax",
+   "severity": "critical",
+   "detector": "syntax-error",
+   "title": "Ой, кажись, тут синтаксическая ошибка",
+   "message": "Привет! Настоящий парсер споткнулся на этом месте: код написан с нарушением синтаксиса, компилятор или интерпретатор его не примет. Проверь скобки, кавычки, запятые и ключевые слова рядом.",
+   "advice": "Исправь участок возле этой строки и запусти проверку снова. Если не очевидно — посмотри строку выше: забытая ; или закрывающая скобка часто ломает следующую."
+  },
+  {
+   "id": "private-key",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-798"
+   ],
+   "title": "Ой, кажись, в коде спрятан приватный ключ",
+   "message": "Привет! Кажись, в коде лежит приватный ключ. Если он попадёт в репозиторий или сборку, кто угодно сможет получить доступ к твоим сервисам и данным.",
+   "advice": "Срочно отзови и перевыпусти ключ, а храни его только в секретах хостинга или переменных окружения — не в исходниках.",
+   "pattern": "-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----",
+   "flags": "g"
+  },
+  {
+   "id": "api-token",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-798"
+   ],
+   "title": "Кажись, это настоящий токен доступа в коде",
+   "message": "Привет! Строчка очень похожа на реальный токен или API-ключ. Если она уже попала в репозиторий, ей может воспользоваться любой.",
+   "advice": "Отзови этот токен в настройках сервиса и выпусти новый. Храни его в переменных окружения или секретах хостинга.",
+   "pattern": "\\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|sk_live_[A-Za-z0-9_]{10,})\\b",
+   "flags": "g"
+  },
+  {
+   "id": "secret-assignment",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-798"
+   ],
+   "title": "Кажись, пароль или секрет записан прямо в коде",
+   "message": "Привет! Секреты в исходниках легко найти: они попадают в репозиторий, сборку и кэш браузера. Лучше не оставлять их в коде.",
+   "advice": "Убери значение из кода и передавай его через переменные окружения на сервере. Если секрет уже где-то опубликован — просто смени его.",
+   "pattern": "(?:^|[^\\w])(?:api[_-]?key|apikey|api[_-]?secret|secret(?:[_-]?key)?|client[_-]?secret|password|passwd|pwd|token|access[_-]?token|auth[_-]?token|refresh[_-]?token|private[_-]?key)\\s*[:=]\\s*[\"'`][^\"'`\\s]{4,}[\"'`]",
+   "flags": "gi"
+  },
+  {
+   "id": "url-credentials",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-522"
+   ],
+   "title": "Кажись, логин и пароль переданы прямо в адресе URL",
+   "message": "Смотри: логин и пароль в URL попадают в логи серверов, историю браузера и заголовок Referer. Так делать не стоит.",
+   "advice": "Передавай данные для входа только в теле запроса по HTTPS и не храни их в ссылках.",
+   "pattern": "https?:\\/\\/[^\\s\"'`<>]+:[^\\s\"'`<>@]+@[^\\s\"'`<>]+",
+   "flags": "g"
+  },
+  {
+   "id": "http-url",
+   "category": "security",
+   "severity": "warning",
+   "cwe": [
+    "CWE-319"
+   ],
+   "title": "Кажись, здесь используется незащищённый адрес http://",
+   "message": "Ой, по HTTP данные идут открытым текстом: их можно перехватить или подменить по дороге.",
+   "advice": "Переходи на HTTPS. Если это локальный или тестовый адрес — просто убедись, что он не попадёт в продакшн.",
+   "pattern": "\\bhttp:\\/\\/(?!localhost\\b|127\\.0\\.0\\.1\\b|\\[::1\\])[^\\s\"'`<>)]+",
+   "flags": "g"
+  },
+  {
+   "id": "js-eval",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-95"
+   ],
+   "title": "Ой, тут выполняется код из строки: eval / new Function",
+   "message": "Кажись, eval, new Function и строки в setTimeout выполняют переданный текст как код. Если туда может попасть пользовательский ввод, злоумышленник выполнит свой сценарий (XSS).",
+   "advice": "Убери eval и new Function. В setTimeout/setInterval передавай функцию, а не строку, и обрабатывай данные как обычные значения.",
+   "pattern": "\\b(?:eval|new\\s+Function)\\s*\\(|\\bset(?:Timeout|Interval)\\s*\\(\\s*[\"'`]",
+   "flags": "g"
+  },
+  {
+   "id": "js-html-sink",
+   "category": "security",
+   "severity": "warning",
+   "cwe": [
+    "CWE-79"
+   ],
+   "title": "Кажись, HTML вставляется через innerHTML / insertAdjacentHTML",
+   "message": "Привет! innerHTML, outerHTML, insertAdjacentHTML и document.write разбирают строку как HTML. Если в строке окажется пользовательский ввод — получится XSS.",
+   "advice": "Для простого текста используй textContent. Если HTML действительно нужен — очищай его через DOMPurify или собирай элементы через createElement.",
+   "pattern": "(?:\\.innerHTML|\\.outerHTML)\\s*(?:\\+=|=(?!=))|\\binsertAdjacentHTML\\s*\\(|\\bdocument\\.write(?:ln)?\\s*\\(",
+   "flags": "g"
+  },
+  {
+   "id": "js-storage-secret",
+   "category": "security",
+   "severity": "warning",
+   "cwe": [
+    "CWE-922"
+   ],
+   "title": "Кажись, пароль или токен сохраняется в localStorage",
+   "message": "Смотри: данные из localStorage доступны любому JavaScript на странице. Если появится XSS, токен можно будет сразу украсть.",
+   "advice": "Для чувствительных данных лучше подойдут httpOnly-cookie, которые выдаёт сервер. В localStorage храни только несекретные настройки.",
+   "pattern": "localStorage\\.setItem\\s*\\(\\s*[\"'`](?:password|passwd|token|auth|secret|api[_-]?key)",
+   "flags": "gi"
+  },
+  {
+   "id": "js-postmessage",
+   "category": "security",
+   "severity": "warning",
+   "cwe": [
+    "CWE-346"
+   ],
+   "title": "Ой, postMessage отправляет данные кому угодно (targetOrigin = \"*\")",
+   "message": "Ой, звёздочка в targetOrigin значит, что сообщение получит любой iframe или окно, которое открыло страницу.",
+   "advice": "Указывай точный origin получателя, например \"https://example.com\", и проверяй event.origin на принимающей стороне.",
+   "pattern": "\\.postMessage\\s*\\([^;]*?,\\s*[\"'`]\\*[\"'`]\\s*\\)",
+   "flags": "g"
+  },
+  {
+   "id": "js-debug",
+   "category": "quality",
+   "severity": "info",
+   "title": "Кажись, тут остался отладочный вывод",
+   "message": "Кажись, console.log и debugger классно помогают при разработке, но в продакшне могут раскрывать лишние данные и чуть замедлять код.",
+   "advice": "Убери отладочные вызовы перед публикацией или отключай их в production-сборке.",
+   "pattern": "\\bdebugger\\b|\\bconsole\\.(?:log|debug|info|warn)\\s*\\(",
+   "flags": "g"
+  },
+  {
+   "id": "js-length-loop",
+   "category": "bug",
+   "severity": "warning",
+   "cwe": [
+    "CWE-193"
+   ],
+   "title": "Ой, цикл может выйти за границы массива (<= length)",
+   "message": "Привет! Условие i <= array.length пускает цикл на шаг дальше: при i === array.length элемент уже не существует. В лучшем случае получишь undefined, в худшем — ошибку логики.",
+   "advice": "Поставь строгое условие i < array.length. Если очень нужен последний индекс — сравнивай с array.length - 1.",
+   "pattern": "\\b\\w+\\s*<=\\s*[\\w.$]+\\.length\\b(?!\\s*-\\s*1\\b)",
+   "flags": "g"
+  },
+  {
+   "id": "cpp-assignment-in-condition",
+   "category": "bug",
+   "severity": "warning",
+   "title": "Ой, кажись, в условии присваивание = вместо сравнения ==",
+   "message": "Ой, в условии стоит одиночное = — это присваивание, а не сравнение. Оно изменит переменную и почти всегда даст не тот результат, который ты ждёшь. Например, if (status = 1) всегда истинно и заодно перезаписывает status.",
+   "advice": "Замени = на == (или === в JS/TS). Если присваивание в условии действительно нужно, вынеси его отдельной строкой перед if и оберни в дополнительные скобки.",
+   "detector": "cpp-assignment-in-condition"
+  },
+  {
+   "id": "todo-notes",
+   "category": "quality",
+   "severity": "info",
+   "title": "Кажись, тут осталась заметка TODO / FIXME",
+   "message": "Привет! Кажись, в коде осталась заметка TODO/FIXME — обычно это забытое место, которое стоило бы доделать до релиза.",
+   "advice": "Закрой задачу или заведи отдельный тикет, чтобы заметка не потерялась.",
+   "pattern": "\\b(?:TODO|FIXME|HACK|XXX)\\b",
+   "flags": "g",
+   "allowInComments": true
+  },
+  {
+   "id": "js-var-declaration",
+   "category": "quality",
+   "severity": "info",
+   "title": "Кажись, тут используется var вместо let или const",
+   "message": "Привет! var имеет функциональную область видимости и всплывает наверх функции — из-за этого легко получить неожиданное поведение в циклах и замыканиях.",
+   "advice": "Используй const по умолчанию и let, если значение нужно менять.",
+   "pattern": "\\bvar\\s+[A-Za-z_$]",
+   "flags": "g"
+  },
+  {
+   "id": "js-nan-compare",
+   "category": "bug",
+   "severity": "warning",
+   "title": "Ой, сравнение с NaN через == или === никогда не сработает",
+   "message": "Смотри: NaN не равен даже самому себе, поэтому x === NaN всегда false, а x !== NaN всегда true.",
+   "advice": "Проверяй через Number.isNaN(x) (или Object.is(x, NaN)).",
+   "pattern": "[=!]==?\\s*NaN\\b|\\bNaN\\s*[=!]==?",
+   "flags": "g"
+  },
+  {
+   "id": "js-weak-random",
+   "category": "security",
+   "severity": "warning",
+   "cwe": [
+    "CWE-338"
+   ],
+   "title": "Кажись, Math.random() используют для чего-то важного",
+   "message": "Math.random() предсказуем и не подходит для токенов, паролей, кодов сброса и сессий.",
+   "advice": "Для криптографических случайных чисел используй crypto.getRandomValues() или crypto.randomUUID().",
+   "pattern": "\\bMath\\.random\\s*\\(\\s*\\)",
+   "flags": "g"
+  }
+ ]
+}

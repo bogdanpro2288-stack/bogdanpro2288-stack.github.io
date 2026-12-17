@@ -1,0 +1,593 @@
+{
+ "language": "python",
+ "label": "Python",
+ "grammar": "vendor/grammars/python.wasm",
+ "version": 2,
+ "rules": [
+  {
+   "id": "syntax-error",
+   "category": "syntax",
+   "severity": "critical",
+   "detector": "syntax-error",
+   "title": "Ой, кажись, тут синтаксическая ошибка",
+   "message": "Привет! Настоящий парсер споткнулся на этом месте: код написан с нарушением синтаксиса, компилятор или интерпретатор его не примет. Проверь скобки, кавычки, запятые и ключевые слова рядом.",
+   "advice": "Исправь участок возле этой строки и запусти проверку снова. Если не очевидно — посмотри строку выше: забытая ; или закрывающая скобка часто ломает следующую."
+  },
+  {
+   "id": "private-key",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-798"
+   ],
+   "title": "Ой, кажись, в коде спрятан приватный ключ",
+   "message": "Привет! Кажись, в коде лежит приватный ключ. Если он попадёт в репозиторий или сборку, кто угодно сможет получить доступ к твоим сервисам и данным.",
+   "advice": "Срочно отзови и перевыпусти ключ, а храни его только в секретах хостинга или переменных окружения — не в исходниках.",
+   "pattern": "-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----",
+   "flags": "g"
+  },
+  {
+   "id": "api-token",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-798"
+   ],
+   "title": "Кажись, это настоящий токен доступа в коде",
+   "message": "Привет! Строчка очень похожа на реальный токен или API-ключ. Если она уже попала в репозиторий, ей может воспользоваться любой.",
+   "advice": "Отзови этот токен в настройках сервиса и выпусти новый. Храни его в переменных окружения или секретах хостинга.",
+   "pattern": "\\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|sk_live_[A-Za-z0-9_]{10,})\\b",
+   "flags": "g"
+  },
+  {
+   "id": "secret-assignment",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-798"
+   ],
+   "title": "Кажись, пароль или секрет записан прямо в коде",
+   "message": "Привет! Секреты в исходниках легко найти: они попадают в репозиторий, сборку и кэш браузера. Лучше не оставлять их в коде.",
+   "advice": "Убери значение из кода и передавай его через переменные окружения на сервере. Если секрет уже где-то опубликован — просто смени его.",
+   "pattern": "(?:^|[^\\w])(?:api[_-]?key|apikey|api[_-]?secret|secret(?:[_-]?key)?|client[_-]?secret|password|passwd|pwd|token|access[_-]?token|auth[_-]?token|refresh[_-]?token|private[_-]?key)\\s*[:=]\\s*[\"'`][^\"'`\\s]{4,}[\"'`]",
+   "flags": "gi"
+  },
+  {
+   "id": "url-credentials",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-522"
+   ],
+   "title": "Кажись, логин и пароль переданы прямо в адресе URL",
+   "message": "Смотри: логин и пароль в URL попадают в логи серверов, историю браузера и заголовок Referer. Так делать не стоит.",
+   "advice": "Передавай данные для входа только в теле запроса по HTTPS и не храни их в ссылках.",
+   "pattern": "https?:\\/\\/[^\\s\"'`<>]+:[^\\s\"'`<>@]+@[^\\s\"'`<>]+",
+   "flags": "g"
+  },
+  {
+   "id": "http-url",
+   "category": "security",
+   "severity": "warning",
+   "cwe": [
+    "CWE-319"
+   ],
+   "title": "Кажись, здесь используется незащищённый адрес http://",
+   "message": "Ой, по HTTP данные идут открытым текстом: их можно перехватить или подменить по дороге.",
+   "advice": "Переходи на HTTPS. Если это локальный или тестовый адрес — просто убедись, что он не попадёт в продакшн.",
+   "pattern": "\\bhttp:\\/\\/(?!localhost\\b|127\\.0\\.0\\.1\\b|\\[::1\\])[^\\s\"'`<>)]+",
+   "flags": "g"
+  },
+  {
+   "id": "py-eval",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-95"
+   ],
+   "title": "Ой, тут код выполняется из строки: eval / exec",
+   "message": "Смотри: eval и exec выполняют произвольный код. Если строка зависит от пользователя или внешних данных — это прямая уязвимость.",
+   "advice": "Используй безопасные альтернативы: ast.literal_eval для данных, явный разбор и словари вместо вычисления выражений.",
+   "pattern": "\\b(?:eval|exec)\\s*\\(",
+   "flags": "g"
+  },
+  {
+   "id": "py-shell",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-78"
+   ],
+   "title": "Ой, команда запускается через shell=True / os.system",
+   "message": "Ой, если в команду попадёт пользовательский ввод, злоумышленник сможет выполнить на сервере что угодно (command injection).",
+   "advice": "Передавай команду списком аргументов и не используй shell=True. Все внешние данные проверяй и экранируй.",
+   "pattern": "\\bos\\.system\\s*\\(|\\bsubprocess\\.(?:run|call|Popen|check_call|check_output)\\s*\\([^)]*?\\bshell\\s*=\\s*True",
+   "flags": "gs"
+  },
+  {
+   "id": "py-sql-format",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-89"
+   ],
+   "title": "Ой, SQL-запрос собирается через f-строку или конкатенацию",
+   "message": "Кажись, подстановка значений прямо в текст запроса открывает дверь для SQL-инъекции.",
+   "advice": "Используй параметризованные запросы: cursor.execute(\"SELECT ... WHERE id = ?\", (user_id,)) или ORM.",
+   "pattern": "\\b(?:execute|executemany)\\s*\\(\\s*(?:f[\"']|[\"'][^\"']*[\"']\\s*(?:%|\\+|\\.format\\s*\\())",
+   "flags": "g"
+  },
+  {
+   "id": "py-deserialize",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-502"
+   ],
+   "title": "Кажись, тут небезопасная десериализация (pickle / yaml.load)",
+   "message": "Привет! pickle и yaml.load без SafeLoader могут выполнить код при разборе специально подготовленных данных.",
+   "advice": "Не загружай pickle из недоверенных источников. Для YAML используй yaml.safe_load().",
+   "pattern": "\\b(?:pickle|cPickle)\\.loads?\\s*\\(|\\byaml\\.load\\s*\\((?![^)]*Loader\\s*=\\s*(?:yaml\\.)?SafeLoader)",
+   "flags": "g"
+  },
+  {
+   "id": "py-verify-false",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-295"
+   ],
+   "title": "Ой, проверка TLS-сертификата отключена (verify=False)",
+   "message": "Смотри: без проверки сертификата злоумышленник в сети может подменить ответ сервера (MITM), даже если запрос идёт по HTTPS.",
+   "advice": "Убери verify=False. Если дело в самоподписанном сертификате — укажи путь к доверенному CA через verify=\"/path/to/ca.pem\".",
+   "pattern": "\\bverify\\s*=\\s*False\\b",
+   "flags": "g"
+  },
+  {
+   "id": "py-debug",
+   "category": "security",
+   "severity": "warning",
+   "cwe": [
+    "CWE-489"
+   ],
+   "title": "Кажись, включён режим отладки (debug=True)",
+   "message": "Ой, отладочный режим веб-фреймворка показывает подробные ошибки и может открыть интерактивную консоль злоумышленнику.",
+   "advice": "В продакшне debug должен быть выключен — задавай значение через переменную окружения.",
+   "pattern": "\\bdebug\\s*=\\s*True\\b",
+   "flags": "g"
+  },
+  {
+   "id": "py-weak-hash",
+   "category": "security",
+   "severity": "warning",
+   "cwe": [
+    "CWE-327"
+   ],
+   "title": "Кажись, используется слабый хеш (MD5 / SHA-1)",
+   "message": "Кажись, MD5 и SHA-1 быстрые и давно не считаются стойкими — особенно для паролей и подписей.",
+   "advice": "Для паролей используй bcrypt, scrypt или argon2. Для контрольных сумм — SHA-256 и длиннее.",
+   "pattern": "\\bhashlib\\.(?:md5|sha1)\\s*\\(",
+   "flags": "g"
+  },
+  {
+   "id": "py-no-timeout",
+   "category": "bug",
+   "severity": "warning",
+   "title": "Кажись, HTTP-запрос без таймаута",
+   "message": "Привет! Без timeout запрос может висеть бесконечно, если внешний сервер молчит, и заблокировать обработку остальных запросов.",
+   "advice": "Добавь timeout, например requests.get(url, timeout=10).",
+   "pattern": "\\brequests\\.(?:get|post|put|patch|delete|head|request)\\s*\\((?![^)]*timeout\\s*=\\s*(?!None\\b))[^)]*\\)",
+   "flags": "g"
+  },
+  {
+   "id": "py-bare-except",
+   "category": "bug",
+   "severity": "info",
+   "title": "Кажись, тут ловится вообще любое исключение через except:",
+   "message": "Смотри: голый except ловит всё, включая Ctrl+C и системные ошибки, и скрывает настоящие причины сбоев.",
+   "advice": "Указывай конкретные исключения, например except ValueError:, и логируй ошибку.",
+   "pattern": "^[ \\t]*except\\s*:",
+   "flags": "gm"
+  },
+  {
+   "id": "py-mutable-default",
+   "category": "bug",
+   "severity": "warning",
+   "title": "Ой, изменяемый аргумент по умолчанию (список или словарь)",
+   "message": "Ой, список или словарь в значении по умолчанию создаётся один раз и делится между всеми вызовами функции. Изменение в одном вызове неожиданно проявится в другом.",
+   "advice": "Используй значение по умолчанию None и создавай список/словарь внутри функции: def f(items=None): items = items or [].",
+   "pattern": "(?:^|\\n)[ \\t]*(?:async\\s+)?def\\s+\\w+\\s*\\([^)\\n]*=\\s*(?:\\[\\]|\\{\\})\\s*[,)]",
+   "flags": "g"
+  },
+  {
+   "id": "py-is-literal",
+   "category": "quality",
+   "severity": "info",
+   "title": "Кажись, строку или число сравниваешь через is",
+   "message": "Кажись, оператор is сравнивает идентичность объектов, а не значения. Для строк и чисел результат может зависеть от реализации Python.",
+   "advice": "Для сравнения значений используй ==, а is оставь для None, True и False.",
+   "pattern": "\\bis\\s+(?:[\"'][^\"'\\n]*[\"']|\\d+)\\b",
+   "flags": "g"
+  },
+  {
+   "id": "todo-notes",
+   "category": "quality",
+   "severity": "info",
+   "title": "Кажись, тут осталась заметка TODO / FIXME",
+   "message": "Привет! Кажись, в коде осталась заметка TODO/FIXME — обычно это забытое место, которое стоило бы доделать до релиза.",
+   "advice": "Закрой задачу или заведи отдельный тикет, чтобы заметка не потерялась.",
+   "pattern": "\\b(?:TODO|FIXME|HACK|XXX)\\b",
+   "flags": "g",
+   "allowInComments": true
+  },
+  {
+   "id": "py-assert-validation",
+   "category": "security",
+   "severity": "info",
+   "cwe": [
+    "CWE-617"
+   ],
+   "title": "Кажись, проверка сделана через assert",
+   "message": "Привет! assert отключается при запуске с -O (например, в продакшне). Если на нём держится проверка прав или валидация — она исчезнет.",
+   "advice": "Для проверок безопасности и входных данных используй if ...: raise ValueError(...).",
+   "pattern": "^[ \\t]*assert\\s+[^#\\n]+",
+   "flags": "gm"
+  },
+  {
+   "id": "py-except-pass",
+   "category": "bug",
+   "severity": "warning",
+   "title": "Ой, исключение проглатывается через except ... pass",
+   "message": "Кажись, ошибка тихо исчезает в except ... pass. Программа продолжает работу, а причина сбоя нигде не видна.",
+   "advice": "Логируй исключение или пробрасывай дальше (raise). Хотя бы оставь комментарий, почему ошибку можно безопасно игнорировать.",
+   "pattern": "except[^:\\n]*:\\s*\\n[ \\t]*pass\\b",
+   "flags": "g"
+  },
+  {
+   "id": "py-weak-random",
+   "category": "security",
+   "severity": "warning",
+   "cwe": [
+    "CWE-338"
+   ],
+   "title": "Кажись, модуль random не подходит для токенов и паролей",
+   "message": "Смотри: random использует предсказуемый генератор. Для паролей, токенов и кодов подтверждения он не годится.",
+   "advice": "Используй модуль secrets (secrets.token_urlsafe, secrets.choice) или os.urandom.",
+   "pattern": "\\brandom\\.(?:random|randint|randrange|choice|sample)\\s*\\(",
+   "flags": "g"
+  },
+  {
+   "id": "py-mktemp",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-377"
+   ],
+   "title": "Ой, tempfile.mktemp небезопасен — возможна гонка и подмена файла",
+   "message": "tempfile.mktemp только придумывает имя и не создаёт файл. Между проверкой и открытием злоумышленник может успеть создать файл или ссылку с тем же именем.",
+   "advice": "Используй tempfile.NamedTemporaryFile(), tempfile.TemporaryDirectory() или tempfile.mkstemp().",
+   "pattern": "(?:\\btempfile\\.)?\\bmktemp\\s*\\(",
+   "flags": "g"
+  },
+  {
+   "id": "py-ssl-unverified",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-295"
+   ],
+   "title": "Ой, проверка SSL-сертификата отключена",
+   "message": "Привет! Кажись, проверка сертификата отключена: check_hostname=False или CERT_NONE. Тогда HTTPS не защищает от подмены сервера (MITM).",
+   "advice": "Не отключай проверку. Если сертификат самоподписанный — укажи его в ssl.create_default_context(cafile=\"путь\").",
+   "pattern": "(?:\\bcheck_hostname\\s*=\\s*False\\b|\\bverify_mode\\s*=\\s*ssl\\.CERT_NONE\\b|\\bssl\\.CERT_NONE\\b|\\b_create_unverified_context\\s*\\()",
+   "flags": "g"
+  },
+  {
+   "id": "py-ssl-wrap-socket",
+   "category": "security",
+   "severity": "warning",
+   "cwe": [
+    "CWE-295"
+   ],
+   "title": "Кажись, ssl.wrap_socket устарел и небезопасен без явной проверки",
+   "message": "Привет! ssl.wrap_socket устарел; без явного cert_reqs и ca_certs он может не проверять сертификат сервера.",
+   "advice": "Создай ssl.create_default_context() и используй context.wrap_socket(sock, server_hostname=host).",
+   "pattern": "\\bssl\\.wrap_socket\\s*\\(",
+   "flags": "g"
+  },
+  {
+   "id": "py-weak-cipher",
+   "category": "security",
+   "severity": "warning",
+   "cwe": [
+    "CWE-327"
+   ],
+   "title": "Кажись, используется слабый шифр (DES / RC4 / Blowfish)",
+   "message": "DES, 3DES, RC4 и Blowfish считаются устаревшими и нестойкими: их можно взломать быстрее, чем современные шифры.",
+   "advice": "Используй AES-GCM (или ChaCha20-Poly1305) с безопасным режимом и случайным nonce.",
+   "pattern": "\\b(?:DES|DES3|ARC4|Blowfish)\\.new\\s*\\(|\\balgorithms\\.(?:TripleDES|ARC4|Blowfish)\\b",
+   "flags": "g"
+  },
+  {
+   "id": "py-rsa-small-key",
+   "category": "security",
+   "severity": "warning",
+   "cwe": [
+    "CWE-326"
+   ],
+   "title": "Кажись, слишком короткий ключ RSA/DSA (меньше 2048 бит)",
+   "message": "Ключи 512–1024 бит уже перебираются современными вычислителями и не дают нужной стойкости.",
+   "advice": "Генерируй RSA/DSA не меньше 2048 бит, а лучше переходи на ECC (Ed25519/ECDSA).",
+   "pattern": "\\b(?:RSA|DSA)\\.generate\\s*\\(\\s*(?:512|768|1024)\\s*\\)",
+   "flags": "g"
+  },
+  {
+   "id": "py-static-iv",
+   "category": "security",
+   "severity": "warning",
+   "cwe": [
+    "CWE-329"
+   ],
+   "title": "Кажись, для шифрования используется фиксированный IV",
+   "message": "Один и тот же IV/вектор для всех сообщений ломает семантику режимов CBC/CTR: одинаковые начала сообщений дают одинаковый шифротекст.",
+   "advice": "Генерируй случайный IV/nonce для каждого шифрования через os.urandom или secrets.token_bytes и передавай его вместе с шифротекстом.",
+   "pattern": "\\b(?:iv|static_iv|static_vector|initialization_vector)\\s*=\\s*b?['\\\"][^'\\\"]*['\\\"]",
+   "flags": "gi"
+  },
+  {
+   "id": "py-hardcoded-key",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-321"
+   ],
+   "title": "Ой, ключ шифрования или API-ключ записан прямо в коде",
+   "message": "Привет! Кажись, в коде лежит длинный ключ или секрет. Если он попадёт в репозиторий, им сможет воспользоваться любой.",
+   "advice": "Убери ключ из кода в переменные окружения или секреты хостинга и перевыпусти его.",
+   "pattern": "\\b(?:key|secret_key|private_key|encryption_key|api_key)\\s*=\\s*['\\\"][A-Za-z0-9_\\-/+]{16,}['\\\"]",
+   "flags": "gi"
+  },
+  {
+   "id": "py-lxml-xxe",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-611"
+   ],
+   "title": "Ой, lxml парсит XML без защиты от XXE",
+   "message": "Привет! Кажись, lxml.etree.fromstring/parse вызывается с настройками по умолчанию. На недоверенном XML это открывает XXE: чтение файлов и SSRF.",
+   "advice": "Передай безопасный парсер: etree.XMLParser(resolve_entities=False, no_network=True, dtd_validation=False) и не включай подстановку сущностей.",
+   "pattern": "\\blxml\\.etree\\.(?:fromstring|parse)\\s*\\(",
+   "flags": "g"
+  },
+  {
+   "id": "py-insecure-ftp",
+   "category": "security",
+   "severity": "warning",
+   "cwe": [
+    "CWE-319"
+   ],
+   "title": "Кажись, используется FTP — логин и пароль идут открытым текстом",
+   "message": "Привет! ftplib.FTP передаёт логин, пароль и данные без шифрования. Их можно перехватить в сети.",
+   "advice": "Используй FTPS (ftplib.FTP_TLS) или SFTP/HTTPS.",
+   "pattern": "\\bftplib\\.FTP\\s*\\(",
+   "flags": "g"
+  },
+  {
+   "id": "py-open-redirect",
+   "category": "security",
+   "severity": "warning",
+   "cwe": [
+    "CWE-601"
+   ],
+   "title": "Ой, редирект строится из пользовательского ввода (open redirect)",
+   "message": "Привет! Кажись, адрес для redirect/HttpResponseRedirect берётся из request.* и попадает в редирект без проверки. Так злоумышленник может увести пользователя на свой сайт.",
+   "advice": "Проверяй адрес по белому списку или разрешай только относительные пути, начинающиеся с одного /.",
+   "detector": "py-open-redirect"
+  },
+  {
+   "id": "py-urlopen-variable",
+   "category": "security",
+   "severity": "warning",
+   "cwe": [
+    "CWE-918"
+   ],
+   "title": "Кажись, urlopen получает URL из переменной — проверь, откуда он",
+   "message": "Привет! urlopen вызывается с переменной, а не с константным адресом. Если этот URL может прийти от пользователя, сервер сходит на любой адрес (SSRF) или откроет локальный файл.",
+   "advice": "Проверяй схему и домен по белому списку, запрещай file:// и внутренние IP, не позволяй пользователю задавать произвольный URL.",
+   "pattern": "\\b(?:urllib\\.request\\.|request\\.)?urlopen\\s*\\(\\s*[A-Za-z_]\\w*",
+   "flags": "g"
+  },
+  {
+   "id": "py-ssrf",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-918"
+   ],
+   "title": "Ой, URL для запроса собирается из пользовательских данных (SSRF)",
+   "message": "Привет! Кажись, пользовательские данные из request.* попадают в requests/urlopen без проверки. Злоумышленник может заставить сервер сходить на внутренние адреса.",
+   "advice": "Проверяй URL по белому списку доменов, запрещай приватные IP и редиректы, не подставляй ввод напрямую в адрес.",
+   "detector": "py-ssrf"
+  },
+  {
+   "id": "py-path-traversal",
+   "category": "security",
+   "severity": "warning",
+   "cwe": [
+    "CWE-22"
+   ],
+   "title": "Ой, путь или имя файла берутся из запроса — возможен обход каталогов",
+   "message": "Привет! Кажись, имя файла или путь из request.* используется в файловых операциях без видимой проверки. Через ../ можно выйти за пределы папки и прочитать или удалить чужой файл.",
+   "advice": "Не доверяй имени файла из запроса: используй белый список имён или secure_filename + проверяй, что итоговый путь остаётся внутри разрешённой папки.",
+   "detector": "py-path-traversal"
+  },
+  {
+   "id": "py-xss-response",
+   "category": "security",
+   "severity": "warning",
+   "cwe": [
+    "CWE-79"
+   ],
+   "title": "Ой, пользовательские данные попадают в HTML-ответ без экранирования",
+   "message": "Привет! Кажись, данные из request.* склеиваются в make_response/HttpResponse/render_template_string. Если это HTML, получится XSS.",
+   "advice": "Передавай данные в шаблон через параметры (render_template) с автоэкранированием или экранируй через markupsafe.escape.",
+   "detector": "py-xss-response"
+  },
+  {
+   "id": "py-compile-exec",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-94"
+   ],
+   "title": "Ой, compile(..., 'exec') компилирует строку в исполняемый код",
+   "message": "Привет! Кажись, строка компилируется в режиме exec. Если она зависит от пользователя, он фактически выполняет свой код на сервере.",
+   "advice": "Не компилируй пользовательский ввод как код. Используй явный разбор (ast.literal_eval, json) или безопасные шаблоны.",
+   "pattern": "\\bcompile\\s*\\([^)\\n]*['\\\"]exec['\\\"]",
+   "flags": "g"
+  },
+  {
+   "id": "py-hardcoded-password-compare",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-259"
+   ],
+   "title": "Ой, пароль сравнивается с жёстко прописанной строкой в коде",
+   "message": "Привет! Кажись, пароль сравнивается с константой прямо в коде. Кто увидит исходник — узнает пароль, а сменить его без правки кода не получится.",
+   "advice": "Храни только хеш пароля (bcrypt/argon2/pbkdf2) в базе или секретах и сравнивай через безопасную проверку (hmac.compare_digest / password_verify).",
+   "pattern": "\\b(?:password|passwd|pwd)\\w*\\s*==\\s*['\\\"][^'\\\"]+['\\\"]",
+   "flags": "gi"
+  },
+  {
+   "id": "py-jinja-autoescape",
+   "category": "security",
+   "severity": "warning",
+   "cwe": [
+    "CWE-79"
+   ],
+   "title": "Кажись, Jinja Environment создан без autoescape",
+   "message": "Привет! Jinja2 Environment по умолчанию не экранирует HTML, если не включён autoescape. Переменные из запроса могут превратиться в XSS.",
+   "advice": "Передай autoescape=select_autoescape(['html', 'xml']) или используй Flask render_template, где экранирование включено по умолчанию.",
+   "pattern": "\\bEnvironment\\s*\\((?![^)\\n]*autoescape\\s*=\\s*(?:True|select_autoescape))[^)\\n]*\\)",
+   "flags": "g"
+  },
+  {
+   "id": "py-pyopenssl-context",
+   "category": "security",
+   "severity": "warning",
+   "cwe": [
+    "CWE-295"
+   ],
+   "title": "Кажись, OpenSSL-контекст создан без проверки сертификата",
+   "message": "Привет! Контекст pyOpenSSL по умолчанию не проверяет сертификат удалённой стороны — соединение уязвимо к MITM.",
+   "advice": "Включи ctx.set_verify(SSL.VERIFY_PEER, callback) и загрузи доверенные сертификаты через set_default_verify_paths или load_verify_locations.",
+   "pattern": "\\bSSL\\.Context\\s*\\(",
+   "flags": "g"
+  },
+  {
+   "id": "py-cookie-insecure",
+   "category": "security",
+   "severity": "warning",
+   "cwe": [
+    "CWE-614"
+   ],
+   "title": "Кажись, cookie ставится без флага Secure",
+   "message": "Привет! У cookie не указан Secure=True — браузер может отправить её по HTTP, и её перехватят в сети.",
+   "advice": "Ставь cookie с secure=True, httponly=True и samesite='Lax' (или 'Strict'), особенно для сессий и токенов.",
+   "pattern": "\\bset_cookie\\s*\\((?![^)\\n]*\\bsecure\\s*=\\s*True)[^)\\n]*\\)",
+   "flags": "g"
+  },
+  {
+   "id": "py-password-fast-hash",
+   "category": "security",
+   "severity": "warning",
+   "cwe": [
+    "CWE-327"
+   ],
+   "title": "Кажись, пароль хешируется быстрым SHA/MD5",
+   "message": "Привет! SHA-256 быстрый — это хорошо для проверки файлов, но плохо для паролей: современные видеокарты перебирают миллиарды хешей в секунду.",
+   "advice": "Для паролей используй bcrypt, argon2-cffi или hashlib.pbkdf2_hmac с большой солью и числом итераций.",
+   "pattern": "\\bhashlib\\.(?:md5|sha1|sha224|sha256|sha384|sha512)\\s*\\([^)\\n]*(?:password|passwd|pwd)",
+   "flags": "gi"
+  },
+  {
+   "id": "py-pickle-dump",
+   "category": "security",
+   "severity": "warning",
+   "cwe": [
+    "CWE-502"
+   ],
+   "title": "Кажись, тут используется pickle для сериализации",
+   "message": "Привет! pickle удобен, но при загрузке специально подготовленных данных он может выполнить произвольный код. Даже если сейчас ты только сохраняешь, кто-то может загрузить это из недоверенного источника.",
+   "advice": "Для обмена данными используй json; если нужен бинарный формат — проверенный protobuf/msgpack и подпись данных.",
+   "pattern": "\\b(?:pickle|cPickle)\\.(?:dump|dumps)\\s*\\(",
+   "flags": "g"
+  },
+  {
+   "id": "py-lxml-resolve-entities",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-611"
+   ],
+   "title": "Ой, XMLParser явно разрешает обработку сущностей (XXE)",
+   "message": "Привет! resolve_entities=True позволяет XML подставлять внешние сущности: читать локальные файлы и ходить по сети от имени сервера.",
+   "advice": "Создавай etree.XMLParser(resolve_entities=False, no_network=True, load_dtd=False).",
+   "pattern": "\\bXMLParser\\s*\\([^)\\n]*resolve_entities\\s*=\\s*True",
+   "flags": "g"
+  },
+  {
+   "id": "py-tar-extract",
+   "category": "security",
+   "severity": "warning",
+   "cwe": [
+    "CWE-22"
+   ],
+   "title": "Кажись, tar-архив распаковывается без проверки путей",
+   "message": "Привет! tar.extract()/extractall() доверяет путям внутри архива. Архив с именами вроде ../../etc/passwd может записать файлы за пределы папки назначения.",
+   "advice": "Проверяй каждый путь, что он остаётся внутри целевой папки, или передай filter='data' (Python 3.12+) / используй безопасную распаковку.",
+   "detector": "py-tar-extract"
+  },
+  {
+   "id": "py-sax-external-entities",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-611"
+   ],
+   "title": "Ой, XML-парсеру включили внешние сущности (XXE)",
+   "message": "Привет! Парсеру XML явно разрешили внешние сущности. Это открывает XXE: чтение локальных файлов и запросы во внутреннюю сеть.",
+   "advice": "Не включай external-general/parameter-entities. Используй defusedxml.sax или оставь обе опции выключенными (False).",
+   "pattern": "\\bsetFeature\\s*\\(\\s*(?:feature_external_ges|feature_external_pes|['\\\"]http://xml\\.org/sax/features/external-(?:general|parameter)-entities['\\\"])\\s*,\\s*True",
+   "flags": "g"
+  },
+  {
+   "id": "py-continue-in-except",
+   "category": "bug",
+   "severity": "warning",
+   "cwe": [
+    "CWE-703"
+   ],
+   "title": "Кажись, в except стоит continue — цикл может крутиться вечно",
+   "message": "Привет! Если ошибка повторяется (например, неверный ввод или сеть недоступна), continue без ограничения попыток превратит цикл в бесконечный.",
+   "advice": "Ограничь число попыток, добавь задержку/выход по условию или возвращай ошибку наружу.",
+   "pattern": "except[^:\\n]*:\\s*\\n[ \\t]*continue\\b",
+   "flags": "g"
+  },
+  {
+   "id": "py-xml-stdlib-parse",
+   "category": "security",
+   "severity": "warning",
+   "cwe": [
+    "CWE-611"
+   ],
+   "title": "Кажись, XML парсится стандартной библиотекой без защиты",
+   "message": "Привет! Стандартные XML-парсеры Python стоит использовать с осторожностью на недоверенном вводе: возможны XML-атаки (billion laughs, внешние сущности).",
+   "advice": "Для недоверенного XML используй defusedxml (import defusedxml.ElementTree as ET) — он отключает опасные возможности по умолчанию.",
+   "pattern": "\\b(?:ET|ElementTree|minidom|sax|xml\\.etree\\.ElementTree|xml\\.dom\\.minidom)\\.(?:fromstring|parse|parseString)\\s*\\(",
+   "flags": "g"
+  }
+ ]
+}

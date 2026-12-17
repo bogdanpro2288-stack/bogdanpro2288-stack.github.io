@@ -1,0 +1,258 @@
+{
+ "language": "php",
+ "label": "PHP",
+ "grammar": "vendor/grammars/php.wasm",
+ "version": 2,
+ "rules": [
+  {
+   "id": "syntax-error",
+   "category": "syntax",
+   "severity": "critical",
+   "detector": "syntax-error",
+   "title": "Ой, кажись, тут синтаксическая ошибка",
+   "message": "Привет! Настоящий парсер споткнулся на этом месте: код написан с нарушением синтаксиса, компилятор или интерпретатор его не примет. Проверь скобки, кавычки, запятые и ключевые слова рядом.",
+   "advice": "Исправь участок возле этой строки и запусти проверку снова. Если не очевидно — посмотри строку выше: забытая ; или закрывающая скобка часто ломает следующую."
+  },
+  {
+   "id": "private-key",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-798"
+   ],
+   "title": "Ой, кажись, в коде спрятан приватный ключ",
+   "message": "Привет! Кажись, в коде лежит приватный ключ. Если он попадёт в репозиторий или сборку, кто угодно сможет получить доступ к твоим сервисам и данным.",
+   "advice": "Срочно отзови и перевыпусти ключ, а храни его только в секретах хостинга или переменных окружения — не в исходниках.",
+   "pattern": "-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----",
+   "flags": "g"
+  },
+  {
+   "id": "api-token",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-798"
+   ],
+   "title": "Кажись, это настоящий токен доступа в коде",
+   "message": "Привет! Строчка очень похожа на реальный токен или API-ключ. Если она уже попала в репозиторий, ей может воспользоваться любой.",
+   "advice": "Отзови этот токен в настройках сервиса и выпусти новый. Храни его в переменных окружения или секретах хостинга.",
+   "pattern": "\\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|sk_live_[A-Za-z0-9_]{10,})\\b",
+   "flags": "g"
+  },
+  {
+   "id": "secret-assignment",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-798"
+   ],
+   "title": "Кажись, пароль или секрет записан прямо в коде",
+   "message": "Привет! Секреты в исходниках легко найти: они попадают в репозиторий, сборку и кэш браузера. Лучше не оставлять их в коде.",
+   "advice": "Убери значение из кода и передавай его через переменные окружения на сервере. Если секрет уже где-то опубликован — просто смени его.",
+   "pattern": "(?:^|[^\\w])(?:api[_-]?key|apikey|api[_-]?secret|secret(?:[_-]?key)?|client[_-]?secret|password|passwd|pwd|token|access[_-]?token|auth[_-]?token|refresh[_-]?token|private[_-]?key)\\s*[:=]\\s*[\"'`][^\"'`\\s]{4,}[\"'`]",
+   "flags": "gi"
+  },
+  {
+   "id": "url-credentials",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-522"
+   ],
+   "title": "Кажись, логин и пароль переданы прямо в адресе URL",
+   "message": "Смотри: логин и пароль в URL попадают в логи серверов, историю браузера и заголовок Referer. Так делать не стоит.",
+   "advice": "Передавай данные для входа только в теле запроса по HTTPS и не храни их в ссылках.",
+   "pattern": "https?:\\/\\/[^\\s\"'`<>]+:[^\\s\"'`<>@]+@[^\\s\"'`<>]+",
+   "flags": "g"
+  },
+  {
+   "id": "http-url",
+   "category": "security",
+   "severity": "warning",
+   "cwe": [
+    "CWE-319"
+   ],
+   "title": "Кажись, здесь используется незащищённый адрес http://",
+   "message": "Ой, по HTTP данные идут открытым текстом: их можно перехватить или подменить по дороге.",
+   "advice": "Переходи на HTTPS. Если это локальный или тестовый адрес — просто убедись, что он не попадёт в продакшн.",
+   "pattern": "\\bhttp:\\/\\/(?!localhost\\b|127\\.0\\.0\\.1\\b|\\[::1\\])[^\\s\"'`<>)]+",
+   "flags": "g"
+  },
+  {
+   "id": "cpp-assignment-in-condition",
+   "category": "bug",
+   "severity": "warning",
+   "title": "Ой, кажись, в условии присваивание = вместо сравнения ==",
+   "message": "Ой, в условии стоит одиночное = — это присваивание, а не сравнение. Оно изменит переменную и почти всегда даст не тот результат, который ты ждёшь. Например, if (status = 1) всегда истинно и заодно перезаписывает status.",
+   "advice": "Замени = на == (или === в JS/TS). Если присваивание в условии действительно нужно, вынеси его отдельной строкой перед if и оберни в дополнительные скобки.",
+   "detector": "cpp-assignment-in-condition"
+  },
+  {
+   "id": "php-eval",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-95"
+   ],
+   "title": "Ой, PHP выполняет код из строки через eval()",
+   "message": "Привет! eval() выполняет произвольный PHP-код. Если строка как-то связана с пользователем — это прямая дорога к выполнению чужого кода.",
+   "advice": "Откажись от eval: используй явные функции, массивы и include только для заранее известных файлов.",
+   "pattern": "\\beval\\s*\\(",
+   "flags": "g"
+  },
+  {
+   "id": "php-shell",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-78"
+   ],
+   "title": "Ой, запуск команд оболочки (system / exec / shell_exec)",
+   "message": "Смотри: эти функции запускают системные команды. Пользовательский ввод здесь превращается в command injection.",
+   "advice": "Не используй оболочку без крайней необходимости. Если нужно — передавай аргументы списком, проверяй по белому списку и экранируй через escapeshellarg.",
+   "pattern": "\\b(?:shell_exec|system|passthru|exec|popen|proc_open)\\s*\\(",
+   "flags": "g"
+  },
+  {
+   "id": "php-unserialize",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-502"
+   ],
+   "title": "Ой, небезопасная десериализация через unserialize()",
+   "message": "Ой, unserialize() на пользовательских данных позволяет подставлять объекты с магическими методами и выполнять код.",
+   "advice": "Используй json_decode() для обмена данными. Если без unserialize() никак — разреши только безопасные классы через ['allowed_classes' => [...]].",
+   "pattern": "\\bunserialize\\s*\\(",
+   "flags": "g"
+  },
+  {
+   "id": "php-sql-concat",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-89"
+   ],
+   "title": "Ой, SQL-запрос склеивается из строк через точку",
+   "message": "Кажись, склейка SQL с данными через точку — классическая SQL-инъекция.",
+   "advice": "Переходи на PDO или mysqli с подготовленными выражениями (prepare/execute и плейсхолдеры ?/:name).",
+   "pattern": "(?:\\b(?:mysqli_query|mysql_query)\\s*\\([^;\\n]*?|->query\\s*\\(\\s*)(?:\"[^\"]*(?:SELECT|INSERT|UPDATE|DELETE)[^\"]*\"|'[^']*(?:SELECT|INSERT|UPDATE|DELETE)[^']*')\\s*\\.",
+   "flags": "gi"
+  },
+  {
+   "id": "php-echo-request",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-79"
+   ],
+   "title": "Ой, данные из запроса выводятся прямо на страницу без экранирования",
+   "message": "Привет! Вывод $_GET/$_POST без htmlspecialchars — это XSS: пользователь может подсунуть свой HTML или скрипт.",
+   "advice": "Экранируй вывод через htmlspecialchars($value, ENT_QUOTES, 'UTF-8') или используй шаблонизатор с автоэкранированием.",
+   "pattern": "(?:\\b(?:echo|print)\\s+\\$_(?:GET|POST|REQUEST|COOKIE)\\b|<\\?=\\s*\\$_(?:GET|POST|REQUEST|COOKIE)\\b)",
+   "flags": "g"
+  },
+  {
+   "id": "php-echo-var",
+   "category": "security",
+   "severity": "warning",
+   "cwe": [
+    "CWE-79"
+   ],
+   "title": "Кажись, переменная выводится через echo без экранирования",
+   "message": "Смотри: если в переменной окажутся пользовательские данные, echo выведет их как HTML — получится XSS.",
+   "advice": "Экранируй вывод: echo htmlspecialchars($name, ENT_QUOTES, 'UTF-8'); или используй шаблонизатор с автоэкранированием.",
+   "pattern": "\\b(?:echo|print)\\s+\\$[A-Za-z_]\\w*\\s*;",
+   "flags": "g"
+  },
+  {
+   "id": "php-include-request",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-98"
+   ],
+   "title": "Ой, include/require берёт путь прямо из запроса — LFI",
+   "message": "Ой, если имя файла приходит из запроса, злоумышленник может подключить чужой файл или выполнить локальное включение (LFI/RFI).",
+   "advice": "Храни соответствие белого списка и подставляй только известные файлы, а не сырой ввод.",
+   "pattern": "\\b(?:include|require)(?:_once)?\\s*\\(?\\s*\\$_(?:GET|POST|REQUEST|COOKIE)",
+   "flags": "g"
+  },
+  {
+   "id": "php-extract",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-621"
+   ],
+   "title": "Ой, extract() на массиве запроса — переменные можно подменить",
+   "message": "Кажись, extract($_GET) создаёт переменные из пользовательского ввода и может перезаписать твои переменные и флаги.",
+   "advice": "Не используй extract() на внешних данных — читай конкретные ключи массива с проверкой.",
+   "pattern": "\\bextract\\s*\\(\\s*\\$_(?:GET|POST|REQUEST|COOKIE)",
+   "flags": "g"
+  },
+  {
+   "id": "php-weak-hash",
+   "category": "security",
+   "severity": "warning",
+   "cwe": [
+    "CWE-327"
+   ],
+   "title": "Кажись, используется md5() или sha1() — для паролей они не подходят",
+   "message": "Привет! MD5 и SHA-1 слишком быстрые: их легко подобрать по словарю, а радужные таблицы уже готовы. Для паролей они не годятся.",
+   "advice": "Используй password_hash() и password_verify(). Если это просто контрольная сумма файла — тогда ладно, но пароли так не храни.",
+   "pattern": "\\b(?:md5|sha1)\\s*\\(",
+   "flags": "gi"
+  },
+  {
+   "id": "todo-notes",
+   "category": "quality",
+   "severity": "info",
+   "title": "Кажись, тут осталась заметка TODO / FIXME",
+   "message": "Привет! Кажись, в коде осталась заметка TODO/FIXME — обычно это забытое место, которое стоило бы доделать до релиза.",
+   "advice": "Закрой задачу или заведи отдельный тикет, чтобы заметка не потерялась.",
+   "pattern": "\\b(?:TODO|FIXME|HACK|XXX)\\b",
+   "flags": "g",
+   "allowInComments": true
+  },
+  {
+   "id": "php-curl-ssl-verify",
+   "category": "security",
+   "severity": "critical",
+   "cwe": [
+    "CWE-295"
+   ],
+   "title": "Ой, проверка SSL-сертификата отключена (CURLOPT_SSL_VERIFYPEER)",
+   "message": "С отключённой проверкой сертификата злоумышленник в сети может подменить ответ сервера (MITM).",
+   "advice": "Убери false/0. Если сертификат самоподписанный — укажи его через CURLOPT_CAINFO.",
+   "pattern": "CURLOPT_SSL_VERIFYPEER\\s*,\\s*(?:false|0)\\b",
+   "flags": "gi"
+  },
+  {
+   "id": "php-weak-random",
+   "category": "security",
+   "severity": "warning",
+   "cwe": [
+    "CWE-338"
+   ],
+   "title": "Кажись, rand()/mt_rand() не подходят для токенов и паролей",
+   "message": "rand и mt_rand предсказуемы и не годятся для паролей, токенов и кодов подтверждения.",
+   "advice": "Используй random_int() или random_bytes().",
+   "pattern": "\\b(?:mt_rand|rand)\\s*\\(",
+   "flags": "g"
+  },
+  {
+   "id": "php-display-errors",
+   "category": "security",
+   "severity": "warning",
+   "cwe": [
+    "CWE-209"
+   ],
+   "title": "Кажись, показ ошибок включён (display_errors)",
+   "message": "Ошибки на странице могут раскрыть пути к файлам, SQL-запросы и другую внутреннюю информацию.",
+   "advice": "В продакшне выключи display_errors и логируй ошибки в файл или систему мониторинга.",
+   "pattern": "\\bdisplay_errors\\b['\\\"]?\\s*[,:=]\\s*['\\\"]?(?:1|on|true)\\b",
+   "flags": "gi"
+  }
+ ]
+}

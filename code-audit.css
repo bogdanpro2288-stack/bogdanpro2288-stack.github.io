@@ -531,3 +531,58 @@
   line-height: 1.65;
   text-align: center;
 }
+
+
+/* Теги находки: важность + категория, ссылки CWE */
+.finding-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.finding-cat {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.045);
+  color: #c7d2fe;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.finding-cat--security { border-color: rgba(248, 113, 113, 0.32); color: #fca5a5; }
+.finding-cat--bug { border-color: rgba(251, 191, 36, 0.3); color: #fcd34d; }
+.finding-cat--syntax { border-color: rgba(192, 132, 252, 0.4); color: #d8b4fe; }
+.finding-cat--quality { border-color: rgba(96, 165, 250, 0.3); color: #93c5fd; }
+
+.finding-refs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 10px;
+}
+
+.finding-ref {
+  padding: 3px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.035);
+  color: #a5b4fc;
+  font-family: var(--mono);
+  font-size: 11px;
+  text-decoration: none;
+  transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
+}
+
+.finding-ref:hover {
+  border-color: var(--border-strong);
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+}
+
+.audit-stat--security { border-color: rgba(248, 113, 113, 0.3); color: #fca5a5; }
+.audit-stat--bug { border-color: rgba(251, 191, 36, 0.3); color: #fcd34d; }
+.audit-stat--syntax { border-color: rgba(192, 132, 252, 0.35); color: #d8b4fe; }
+.audit-stat--quality { border-color: rgba(96, 165, 250, 0.3); color: #93c5fd; }
