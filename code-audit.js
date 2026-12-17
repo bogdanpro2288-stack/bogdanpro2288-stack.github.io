@@ -664,18 +664,15 @@
 
   if (sampleBtn) {
     sampleBtn.addEventListener("click", () => {
-      let lang = langEl ? langEl.value : "js";
-      if (lang === "auto") {
-        lang = "js";
-        if (langEl) langEl.value = "js";
-      }
-      codeEl.value = SAMPLES[lang] || SAMPLES.js;
+      const selected = langEl ? langEl.value : "js";
+      const sampleLang = selected === "auto" ? "js" : selected;
+      codeEl.value = SAMPLES[sampleLang] || SAMPLES.js;
       runAudit();
     });
   }
 
-  // Стартовое состояние: показываем JS-пример, чтобы инструмент был понятен сразу
-  if (langEl) langEl.value = "js";
+  // Стартовое состояние: автоопределение + JS-пример, чтобы инструмент был понятен сразу
+  if (langEl) langEl.value = "auto";
   codeEl.value = SAMPLES.js;
   updateMeta();
   runAudit();
