@@ -479,7 +479,15 @@ function getScriptRanges(code) {
   return ranges;
 }
 
+const MAX_CODE_LINES = 100;
+
 /* ---------- Строки и индексы ---------- */
+function countCodeLines(code) {
+  if (!code) return 0;
+  const withoutTrailingBreaks = code.replace(/(?:\r?\n)+$/, "");
+  return withoutTrailingBreaks ? withoutTrailingBreaks.split(/\r?\n/).length : 0;
+}
+
 function buildLineStarts(code) {
   const starts = [0];
   for (let i = 0; i < code.length; i++) {
@@ -658,11 +666,19 @@ function langStat(data) {
 
 function renderSummary(state, data, errorText) {
   summaryEl.replaceChildren();
-  summaryEl.className = "audit-summary audit-summary--" + (state === "loading" || state === "error" ? "warning" : state);
+  summaryEl.className = "audit-summary audit-summary--" + (state === "loading" || state === "error" || state === "limit" ? "warning" : state);
 
   const badge = el("span", "audit-summary-badge");
   const title = el("h2");
   const text = el("p");
+
+  if (state === "limit") {
+    badge.textContent = "Слишком большой фрагмент";
+    title.textContent = "Ой, кажись, тут больше " + MAX_CODE_LINES + " строк";
+    text.textContent = "«Код-аудит» проверяет фрагменты до " + MAX_CODE_LINES + " строк — так анализ остаётся быстрым и не грузит браузер. Разбей код на части до " + MAX_CODE_LINES + " строк и проверь по очереди.";
+    summaryEl.append(badge, title, text);
+    return;
+  }
 
   if (state === "loading") {
     badge.textContent = "Проверяю…";
@@ -832,8 +848,9 @@ let requestCounter = 0;
 
 function updateMeta() {
   const value = codeEl.value;
-  const lines = value ? value.split(/\r?\n/).length : 0;
-  metaEl.textContent = "Строк: " + lines + " · Символов: " + value.length;
+  const lines = countCodeLines(value);
+  metaEl.textContent = "Строк: " + lines + " · Символов: " + value.length +
+    (lines > MAX_CODE_LINES ? " · лимит " + MAX_CODE_LINES + " строк превышен" : "");
 }
 
 async function runAudit() {
@@ -843,6 +860,12 @@ async function runAudit() {
   if (!code.trim()) {
     requestCounter++;
     renderSummary("empty");
+    findingsEl.replaceChildren();
+    return;
+  }
+  if (countCodeLines(code) > MAX_CODE_LINES) {
+    requestCounter++;
+    renderSummary("limit");
     findingsEl.replaceChildren();
     return;
   }
