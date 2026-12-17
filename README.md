@@ -12,7 +12,7 @@
 | `index.html` | Главная | Оффер, услуги кратко, промо бесплатного Код-аудита, избранные работы, процесс, призыв связаться |
 | `services.html` | Услуги | Подробные услуги, цены, калькулятор стоимости, FAQ |
 | `works.html` | Работы | Портфолио с фильтром по направлениям |
-| `code-audit.html` | Код-аудит | Бесплатный инструмент: проверка JS, HTML и Python на типичные ошибки и уязвимости прямо в браузере |
+| `code-audit.html` | Код-аудит | Бесплатный инструмент: проверка кода на 12 языках (JS, TypeScript, Python, C++, C#, C, Java, PHP, Go, Rust, HTML, SQL) прямо в браузере |
 | `about.html` | Обо мне | Рассказ о подходе, принципы, ссылка на FL.ru |
 | `contacts.html` | Контакты | Telegram, почта, что написать в первом сообщении, оплата и безопасность, FL.ru |
 | `privacy.html` | Политика конфиденциальности | Какие данные обрабатываются, а какие нет |
@@ -29,7 +29,8 @@ portfolio/
 ├── js-init.js          # крошечный скрипт для классов анимаций (в <head>)
 ├── code-audit.html     # страница бесплатного инструмента «Код-аудит»
 ├── code-audit.css      # стили инструмента
-├── code-audit.js       # правила и логика статического анализа кода
+├── code-audit-rules.js # правила проверки для 12 языков и дружелюбные сообщения
+├── code-audit.js       # определение языка, анализ, интерфейс
 ├── assets/
 │   ├── favicon.svg
 │   └── fonts/          # локальные шрифты + лицензии OFL
@@ -118,11 +119,15 @@ py -m http.server 8000
 
 ## 5.1. Бесплатный инструмент «Код-аудит»
 
-Страница `code-audit.html` — полностью клиентский статический анализатор. Он не отправляет код на сервер и не делает сетевых запросов: все проверки выполняются в браузере посетителя. Правила лежат в `code-audit.js` (массив `RULES`): можно добавлять свои проверки по образцу существующих или менять уровень важности (`critical`, `warning`, `info`).
+Страница code-audit.html — полностью клиентский статический анализатор. Он не отправляет код на сервер и не делает сетевых запросов: все проверки выполняются в браузере посетителя.
 
-Что проверяется: JavaScript (eval, innerHTML, секреты в коде, localStorage, postMessage, отладочный вывод), HTML (inline-обработчики, target="_blank" без noopener, iframe без sandbox, javascript:-ссылки, отсутствие CSP, встроенные скрипты), Python (eval/exec, shell=True, SQL-инъекции, pickle/yaml.load, verify=False, debug=True, слабые хеши, запросы без timeout).
+- **12 языков:** JavaScript, TypeScript, Python, C++, C#, C, Java, PHP, Go, Rust, HTML, SQL.
+- **Определение языка:** code-audit.js считает признаки каждого языка, выбирает самый вероятный и показывает уверенность в процентах. Язык всегда можно выбрать вручную в списке.
+- **Правила:** лежат в code-audit-rules.js (window.CODE_AUDIT_RULES). Каждое правило содержит langs, severity (critical, warning, info), дружелюбные 	itle, message, dvice и либо регулярное выражение 
+e, либо функцию ind(code). Можно добавлять свои правила по образцу.
+- **Что проверяется:** JS/TS (eval, innerHTML, секреты, localStorage, postMessage, отладочный вывод, циклы <= length, ny, @ts-ignore), HTML (inline-обработчики, 	arget=_blank без noopener, iframe без sandbox, javascript:, CSP, встроенные скрипты), Python (eval/exec, shell=True, SQL-инъекции, pickle/yaml.load, verify=False, debug=True, слабые хеши, запросы без timeout, изменяемые аргументы по умолчанию), C++ (циклы <= size(), целочисленное деление, erase в цикле, пропущенная ;, strcpy/sprintf, using namespace), C (sizeof в цикле, %s в scanf, небезопасные строки), C# (SQL-конкатенация и интерполяция, Html.Raw, BinaryFormatter, sync void, Random), Java (SQL-конкатенация, ObjectInputStream, Runtime.exec, MD5/SHA-1, XXE, пустой catch), PHP (eval, shell-функции, unserialize, SQL-конкатенация, вывод переменных и $_GET, include из запроса, extract(), md5/sha1), Go (SQL через mt.Sprintf, InsecureSkipVerify, 	emplate.HTML, md5/sha1, shell, http.Get без таймаута, игнорирование ошибок), Rust (unsafe, unwrap/expect, 	odo!/panic!, SQL через ormat!, shell, Md5/Sha1, 	ransmute), SQL (DELETE/UPDATE без WHERE, сравнение с NULL через =, SELECT *, DROP без IF EXISTS).
 
-> Инструмент даёт ориентир по типовым проблемам и не заменяет полноценный аудит безопасности.
+> Инструмент даёт ориентир по типовым проблемам и не заменяет компилятор или полноценный аудит безопасности.
 
 ## 6. Безопасность: что уже сделано и что делать дальше
 

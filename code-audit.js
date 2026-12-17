@@ -1,7 +1,7 @@
 /* ============================================================
-   КОД-АУДИТ — бесплатный статический анализатор
-   Проверяет вставленный фрагмент кода прямо в браузере.
-   Код никуда не отправляется: сетевых запросов нет.
+   КОД-АУДИТ — ядро: определение языка, анализ, интерфейс
+   Правила лежат в code-audit-rules.js (window.CODE_AUDIT_RULES)
+   Всё работает локально в браузере, без сетевых запросов.
    ============================================================ */
 
 (function () {
@@ -17,353 +17,345 @@
   const findingsEl = document.getElementById("auditFindings");
   if (!codeEl || !summaryEl || !findingsEl) return;
 
+  const RULES = Array.isArray(window.CODE_AUDIT_RULES) ? window.CODE_AUDIT_RULES : [];
+
   const SEVERITY = {
     critical: { label: "Критично", order: 0 },
     warning: { label: "Важно", order: 1 },
     info: { label: "Замечание", order: 2 },
   };
 
-  /* ---------- Пример кода для демонстрации ---------- */
-  const SAMPLE_CODE = [
-    "// Пример кода с типичными ошибками",
-    'const apiKey = "demo_secret_key_12345";',
-    'const userInput = document.getElementById("search").value;',
-    "",
-    'fetch("http://api.example.com/login", {',
-    '  method: "POST",',
-    "  body: JSON.stringify({ query: userInput })",
-    "});",
-    "",
-    'document.getElementById("result").innerHTML = userInput;',
-    "eval(userInput);",
-    'localStorage.setItem("auth_token", apiKey);',
-    'console.log("debug:", userInput);',
-  ].join("\n");
-
-  /* ---------- Правила проверки ----------
-     langs: для каких языков применяется правило.
-     re — регулярное выражение с флагом g, либо find(code) -> массив индексов.
-     ------------------------------------------------------------ */
-  const RULES = [
-    /* ----- Общие правила ----- */
-    {
-      id: "private-key",
-      langs: ["js", "python"],
-      severity: "critical",
-      title: "В коде обнаружен приватный ключ",
-      re: /-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----/g,
-      message: "Приватный ключ в исходном коде даёт злоумышленнику доступ к вашим сервисам и данным.",
-      advice: "Отзовите и перевыпустите ключ. Храните приватные ключи только в защищённом хранилище секретов, а не в репозитории.",
-    },
-    {
-      id: "api-token",
-      langs: ["js", "python"],
-      severity: "critical",
-      title: "Похоже на токен доступа или API-ключ",
-      re: /\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|sk_live_[A-Za-z0-9_]{10,})\b/g,
-      message: "Такие строки часто являются реальными токенами. Если они попали в код или репозиторий, ими может воспользоваться кто угодно.",
-      advice: "Немедленно отзовите токен в настройках сервиса и выдайте новый. Храните его в переменных окружения или секретах хостинга.",
-    },
-    {
-      id: "secret-assignment",
-      langs: ["js", "python"],
-      severity: "critical",
-      title: "Пароль или секрет записан прямо в коде",
-      re: /(?:^|[^\w])(?:api[_-]?key|apikey|api[_-]?secret|secret(?:[_-]?key)?|client[_-]?secret|password|passwd|pwd|token|access[_-]?token|auth[_-]?token|refresh[_-]?token|private[_-]?key)\s*[:=]\s*["'`][^"'`\s]{4,}["'`]/gi,
-      message: "Секреты в исходниках легко найти: они попадают в репозиторий, сборку и кэш браузера.",
-      advice: "Уберите значение из кода и передавайте его через переменные окружения на сервере. Если секрет уже опубликован — смените его.",
-    },
-    {
-      id: "url-credentials",
-      langs: ["js", "html", "python"],
-      severity: "critical",
-      title: "Логин и пароль переданы в адресе URL",
-      re: /https?:\/\/[^\s"'`<>]+:[^\s"'`<>@]+@[^\s"'`<>]+/g,
-      message: "Учётные данные в URL попадают в логи серверов, историю браузера и заголовок Referer.",
-      advice: "Передавайте данные для входа только в теле запроса по HTTPS и никогда не храните их в ссылках.",
-    },
-    {
-      id: "http-url",
-      langs: ["js", "html", "python"],
-      severity: "warning",
-      title: "Незащищённый адрес http://",
-      re: /\bhttp:\/\/(?!localhost\b|127\.0\.0\.1\b|\[::1\])[^\s"'`<>)]+/g,
-      message: "Данные по HTTP передаются открытым текстом: их можно перехватить или подменить.",
-      advice: "Используйте HTTPS. Если это тестовый адрес, убедитесь, что он не попадёт в продакшн.",
-    },
-
-    /* ----- JavaScript ----- */
-    {
-      id: "js-eval",
-      langs: ["js"],
-      severity: "critical",
-      title: "Динамическое выполнение кода: eval / Function",
-      re: /\b(?:eval|new\s+Function)\s*\(|\bset(?:Timeout|Interval)\s*\(\s*["'`]/g,
-      message: "eval, new Function и строки в setTimeout выполняют переданный текст как код. Если туда может попасть пользовательский ввод, злоумышленник выполнит свой сценарий (XSS).",
-      advice: "Откажитесь от eval и new Function. В setTimeout/setInterval передавайте функцию, а не строку, а данные обрабатывайте как обычные значения.",
-    },
-    {
-      id: "js-html-sink",
-      langs: ["js"],
-      severity: "warning",
-      title: "Вставка HTML через innerHTML / insertAdjacentHTML",
-      re: /(?:\.innerHTML|\.outerHTML)\s*(?:\+=|=(?!=))|\binsertAdjacentHTML\s*\(|\bdocument\.write(?:ln)?\s*\(/g,
-      message: "innerHTML, outerHTML, insertAdjacentHTML и document.write разбирают строку как HTML. Небезопасная строка на этом месте приводит к XSS.",
-      advice: "Для текста используйте textContent. Если HTML действительно нужен — очищайте его через DOMPurify или собирайте элементы через createElement.",
-    },
-    {
-      id: "js-storage-secret",
-      langs: ["js"],
-      severity: "warning",
-      title: "Пароль или токен сохраняется в localStorage",
-      re: /localStorage\.setItem\s*\(\s*["'`](?:password|passwd|token|auth|secret|api[_-]?key)/gi,
-      message: "Данные из localStorage доступны любому JavaScript на странице. При XSS токен можно мгновенно украсть.",
-      advice: "Для чувствительных данных используйте httpOnly-cookie, выдаваемые сервером, а в localStorage храните только несекретные настройки.",
-    },
-    {
-      id: "js-postmessage",
-      langs: ["js"],
-      severity: "warning",
-      title: "postMessage отправляет данные любому получателю",
-      re: /\.postMessage\s*\([^;]*?,\s*["'`]\*["'`]\s*\)/g,
-      message: "Указание \"*\" в качестве targetOrigin означает, что сообщение получит любой iframe или окно, открывшее страницу.",
-      advice: "Указывайте точный origin получателя, например \"https://example.com\", и проверяйте event.origin на принимающей стороне.",
-    },
-    {
-      id: "js-debug",
-      langs: ["js"],
-      severity: "info",
-      title: "Отладочный вывод в коде",
-      re: /\bdebugger\b|\bconsole\.(?:log|debug|info|warn)\s*\(/g,
-      message: "console.log и debugger помогают при разработке, но в продакшне могут раскрывать лишние данные и замедлять код.",
-      advice: "Уберите отладочные вызовы перед публикацией или отключайте их в production-сборке.",
-    },
-
-    /* ----- HTML ----- */
-    {
-      id: "html-inline-handler",
-      langs: ["html"],
-      severity: "warning",
-      title: "Inline-обработчик события (onclick и подобные)",
-      find: function (code) {
-        const out = [];
-        const re = /\son[a-z]{3,}\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi;
-        let m;
-        while ((m = re.exec(code))) out.push(m.index);
-        return out;
-      },
-      message: "Атрибуты вроде onclick мешают строгой политике CSP и усложняют защиту от XSS.",
-      advice: "Вынесите обработчики в отдельный JS-файл и подключайте их через addEventListener.",
-    },
-    {
-      id: "html-blank-rel",
-      langs: ["html"],
-      severity: "warning",
-      title: "Ссылка target=\"_blank\" без noopener",
-      find: function (code) {
-        const out = [];
-        const re = /<[a-z][a-z0-9-]*\b[^>]*\btarget\s*=\s*["']_blank["'][^>]*>/gi;
-        let m;
-        while ((m = re.exec(code))) {
-          const tag = m[0];
-          const relMatch = tag.match(/\brel\s*=\s*["']([^"']*)["']/i);
-          const rel = relMatch ? relMatch[1] : "";
-          if (!/noopener|noreferrer/i.test(rel)) out.push(m.index);
-        }
-        return out;
-      },
-      message: "Открытая в новой вкладке страница может получить доступ к window.opener и перенаправить исходную вкладку.",
-      advice: "Добавьте к ссылке rel=\"noopener noreferrer\".",
-    },
-    {
-      id: "html-javascript-url",
-      langs: ["html"],
-      severity: "critical",
-      title: "Ссылка или ресурс с протоколом javascript:",
-      re: /\b(?:href|src|action)\s*=\s*["']\s*javascript:/gi,
-      message: "Конструкции javascript: в атрибутах — классический вектор XSS, особенно если в них попадает пользовательский ввод.",
-      advice: "Замените на обычный URL или обработчик события через addEventListener.",
-    },
-    {
-      id: "html-iframe-sandbox",
-      langs: ["html"],
-      severity: "warning",
-      title: "iframe без атрибута sandbox",
-      re: /<iframe\b(?![^>]*\bsandbox\b)[^>]*>/gi,
-      message: "Встроенная страница без sandbox получает широкие возможности: формы, скрипты, переходы и доступ к родителю.",
-      advice: "Добавьте минимально необходимый sandbox, например sandbox=\"allow-scripts\", и не давайте лишних разрешений.",
-    },
-    {
-      id: "html-inline-script",
-      langs: ["html"],
-      severity: "info",
-      title: "Встроенный скрипт без внешнего файла",
-      find: function (code) {
-        const out = [];
-        const re = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
-        let m;
-        while ((m = re.exec(code))) {
-          const attrs = m[1] || "";
-          const body = (m[2] || "").trim();
-          const hasSrc = /\bsrc\s*=/i.test(attrs);
-          const typeMatch = attrs.match(/\btype\s*=\s*["']([^"']+)["']/i);
-          const type = typeMatch ? typeMatch[1].toLowerCase() : "";
-          const isCode = !type || type.includes("javascript") || type.includes("module");
-          if (body && !hasSrc && isCode) out.push(m.index);
-        }
-        return out;
-      },
-      message: "Чтобы разрешить такой скрипт в строгой CSP, придётся добавлять unsafe-inline или хэши.",
-      advice: "Вынесите код в отдельный .js-файл и подключайте через <script src=\"...\">.",
-    },
-    {
-      id: "html-no-csp",
-      langs: ["html"],
-      severity: "info",
-      title: "В документе не найден Content-Security-Policy",
-      find: function (code) {
-        if (!/<html\b|<head\b/i.test(code)) return [];
-        if (/Content-Security-Policy/i.test(code)) return [];
-        const i = code.search(/<head\b/i);
-        return [i >= 0 ? i : 0];
-      },
-      message: "Без CSP браузер не ограничивает источники скриптов и стилей, поэтому последствия XSS усиливаются.",
-      advice: "Добавьте заголовок Content-Security-Policy на сервере или <meta http-equiv=\"Content-Security-Policy\"> в <head>.",
-    },
-
-    /* ----- Python ----- */
-    {
-      id: "py-eval",
-      langs: ["python"],
-      severity: "critical",
-      title: "Выполнение строки как кода: eval / exec",
-      re: /\b(?:eval|exec)\s*\(/g,
-      message: "eval и exec выполняют произвольный код. Если строка зависит от пользователя или внешних данных, это прямая уязвимость.",
-      advice: "Используйте безопасные альтернативы: ast.literal_eval для данных, явный разбор и словари вместо вычисления выражений.",
-    },
-    {
-      id: "py-shell",
-      langs: ["python"],
-      severity: "critical",
-      title: "Запуск команд оболочки с shell=True / os.system",
-      re: /\bos\.system\s*\(|\bsubprocess\.(?:run|call|Popen|check_call|check_output)\s*\([^)]*?\bshell\s*=\s*True/gs,
-      message: "Если в команду попадут пользовательские данные, злоумышленник сможет выполнить произвольные команды на сервере (command injection).",
-      advice: "Передавайте команду списком аргументов и не используйте shell=True. Проверяйте и экранируйте все внешние данные.",
-    },
-    {
-      id: "py-sql-format",
-      langs: ["python"],
-      severity: "critical",
-      title: "SQL-запрос собирается через f-строку или конкатенацию",
-      re: /\b(?:execute|executemany)\s*\(\s*(?:f["']|["'][^"']*["']\s*(?:%|\+|\.format\s*\())/g,
-      message: "Подстановка значений прямо в текст запроса открывает путь к SQL-инъекции.",
-      advice: "Используйте параметризованные запросы: cursor.execute(\"SELECT ... WHERE id = ?\", (user_id,)) или ORM.",
-    },
-    {
-      id: "py-deserialize",
-      langs: ["python"],
-      severity: "critical",
-      title: "Небезопасная десериализация (pickle / yaml.load)",
-      re: /\b(?:pickle|cPickle)\.loads?\s*\(|\byaml\.load\s*\((?![^)]*Loader\s*=\s*(?:yaml\.)?SafeLoader)/g,
-      message: "pickle и yaml.load без SafeLoader могут выполнить код при разборе специально подготовленных данных.",
-      advice: "Не загружайте pickle из недоверенных источников. Для YAML используйте yaml.safe_load().",
-    },
-    {
-      id: "py-verify-false",
-      langs: ["python"],
-      severity: "critical",
-      title: "Отключена проверка TLS-сертификата (verify=False)",
-      re: /\bverify\s*=\s*False\b/g,
-      message: "Без проверки сертификата злоумышленник в сети может подменить ответ сервера (MITM), даже если запрос идёт по HTTPS.",
-      advice: "Уберите verify=False. Если проблема в самоподписанном сертификате, укажите путь к доверенному CA через verify=\"/path/to/ca.pem\".",
-    },
-    {
-      id: "py-debug",
-      langs: ["python"],
-      severity: "warning",
-      title: "Включён режим отладки (debug=True)",
-      re: /\bdebug\s*=\s*True\b/g,
-      message: "Отладочный режим веб-фреймворка показывает подробные ошибки и может открыть интерактивную консоль злоумышленнику.",
-      advice: "В продакшне debug должен быть выключен; задавайте значение через переменную окружения.",
-    },
-    {
-      id: "py-weak-hash",
-      langs: ["python"],
-      severity: "warning",
-      title: "Слабый алгоритм хеширования (MD5 / SHA-1)",
-      re: /\bhashlib\.(?:md5|sha1)\s*\(/g,
-      message: "MD5 и SHA-1 быстрые и давно не считаются стойкими — особенно для паролей и подписей.",
-      advice: "Для паролей используйте bcrypt, scrypt или argon2. Для контрольных сумм — SHA-256 и длиннее.",
-    },
-    {
-      id: "py-no-timeout",
-      langs: ["python"],
-      severity: "warning",
-      title: "HTTP-запрос без таймаута",
-      re: /\brequests\.(?:get|post|put|patch|delete|head|request)\s*\((?![^)]*timeout\s*=\s*(?!None\b))[^)]*\)/g,
-      message: "Без timeout запрос может висеть бесконечно, если внешний сервер не отвечает, и заблокировать обработку запросов.",
-      advice: "Добавьте timeout, например requests.get(url, timeout=10).",
-    },
-    {
-      id: "py-bare-except",
-      langs: ["python"],
-      severity: "info",
-      title: "Перехват всех исключений через except:",
-      re: /^[ \t]*except\s*:/gm,
-      message: "Голый except ловит всё, включая Ctrl+C и системные ошибки, и скрывает настоящие причины сбоев.",
-      advice: "Указывайте конкретные исключения, например except ValueError:, и логируйте ошибку.",
-    },
-    {
-      id: "py-mutable-default",
-      langs: ["python"],
-      severity: "warning",
-      title: "Изменяемый аргумент по умолчанию (список или словарь)",
-      re: /(?:^|\n)[ \t]*(?:async\s+)?def\s+\w+\s*\([^)\n]*=\s*(?:\[\]|\{\})\s*[,)]/g,
-      message: "Список или словарь в значении по умолчанию создаётся один раз и разделяется между всеми вызовами функции. Изменения в одном вызове неожиданно проявятся в другом.",
-      advice: "Используйте значение по умолчанию None и создавайте список или словарь внутри функции: def f(items=None): items = items or [].",
-    },
-    {
-      id: "py-is-literal",
-      langs: ["python"],
-      severity: "info",
-      title: "Сравнение строки или числа через is",
-      re: /\bis\s+(?:["'][^"'\n]*["']|\d+)\b/g,
-      message: "Оператор is сравнивает идентичность объектов, а не значение. Для строк и чисел результат может зависеть от реализации Python.",
-      advice: "Для сравнения значений используйте ==, а is оставьте для None, True и False.",
-    },
+  const LANGUAGE_DEFS = [
+    { id: "html", label: "HTML" },
+    { id: "sql", label: "SQL" },
+    { id: "cpp", label: "C++" },
+    { id: "csharp", label: "C#" },
+    { id: "java", label: "Java" },
+    { id: "c", label: "C" },
+    { id: "ts", label: "TypeScript" },
+    { id: "js", label: "JavaScript" },
+    { id: "python", label: "Python" },
+    { id: "php", label: "PHP" },
+    { id: "go", label: "Go" },
+    { id: "rust", label: "Rust" },
   ];
+  const LANG_LABELS = {};
+  LANGUAGE_DEFS.forEach((l) => { LANG_LABELS[l.id] = l.label; });
 
-  /* ---------- Вспомогательные функции ---------- */
+  /* ---------- Примеры кода для демонстрации ---------- */
+  const SAMPLES = {
+    js: [
+      "// Пример кода с типичными ошибками",
+      'const apiKey = "demo_secret_key_12345";',
+      'const userInput = document.getElementById("search").value;',
+      "",
+      'fetch("http://api.example.com/login", {',
+      '  method: "POST",',
+      "  body: JSON.stringify({ query: userInput })",
+      "});",
+      "",
+      'document.getElementById("result").innerHTML = userInput;',
+      "eval(userInput);",
+      'localStorage.setItem("auth_token", apiKey);',
+      "for (let i = 0; i <= items.length; i++) console.log(items[i]);",
+    ].join("\n"),
+    ts: [
+      "interface User { id: number; name: string; }",
+      "function greet(user: any): string {",
+      "  return `Привет, ${user.name}`;",
+      "}",
+      "const users: Array<any> = [];",
+      "// @ts-ignore",
+      'console.log(greet({ id: 1, name: "Богдан" }));',
+    ].join("\n"),
+    python: [
+      "import requests",
+      "",
+      'API_KEY = "demo_secret_key_12345"',
+      "",
+      "def find_user(cursor, user_id):",
+      '    cursor.execute(f"SELECT * FROM users WHERE id = {user_id}")',
+      '    requests.get("http://example.com/api", verify=False)',
+      "    eval(user_id)",
+      "    return user_id",
+    ].join("\n"),
+    cpp: [
+      "#include <iostream>",
+      "#include <vector>",
+      "#include <cstring>",
+      "using namespace std;",
+      "",
+      "int main() {",
+      "    vector<int> grades = {5, 4, 3};",
+      "    int sum = 0;",
+      "    double average = 0;",
+      "    for (int g : grades) sum += g;",
+      "    average = sum / grades.size();",
+      "    for (size_t i = 0; i <= grades.size(); ++i) {",
+      "        cout << grades[i] << endl;",
+      "    }",
+      "    char name[8];",
+      '    strcpy(name, "very-long-name");',
+      "    for (auto it = grades.begin(); it != grades.end(); ++it) {",
+      "        if (*it == 3) grades.erase(it);",
+      "    }",
+      "    return 0",
+      "}",
+    ].join("\n"),
+    csharp: [
+      "using System;",
+      "using System.Data.SqlClient;",
+      "public class Repo {",
+      "    public static void Main() {",
+      '        var query = "SELECT * FROM Users WHERE Name = \'" + name + "\'";',
+      "        using var cmd = new SqlCommand(query, conn);",
+      "        Console.WriteLine(Html.Raw(bio));",
+      "        var token = new Random().Next();",
+      "    }",
+      "}",
+    ].join("\n"),
+    c: [
+      "#include <stdio.h>",
+      "#include <string.h>",
+      "int main() {",
+      "    char buf[8];",
+      "    char arr[10];",
+      '    strcpy(buf, "too long string");',
+      "    for (int i = 0; i <= sizeof(arr); ++i) {",
+      '        printf("%d\\n", arr[i]);',
+      "    }",
+      "    return 0;",
+      "}",
+    ].join("\n"),
+    java: [
+      "import java.sql.*;",
+      "import java.security.MessageDigest;",
+      "public class Main {",
+      "    public static void main(String[] args) throws Exception {",
+      "        Statement st = conn.createStatement();",
+      '        st.executeQuery("SELECT * FROM users WHERE name = \'" + name + "\'");',
+      "        Runtime.getRuntime().exec(userInput);",
+      "        try { work(); } catch (Exception e) {}",
+      '        MessageDigest.getInstance("MD5");',
+      "    }",
+      "}",
+    ].join("\n"),
+    php: [
+      "<?php",
+      "$name = $_GET['name'];",
+      "echo $name;",
+      "include $_GET['page'];",
+      '$res = mysqli_query($conn, "SELECT * FROM users WHERE name = \'" . $name . "\'");',
+      "eval($_POST['code']);",
+      "?>",
+    ].join("\n"),
+    go: [
+      "package main",
+      "import (",
+      '    "fmt"',
+      '    "net/http"',
+      ")",
+      "func main() {",
+      '    query := fmt.Sprintf("SELECT * FROM users WHERE name = \'%s\'", userInput)',
+      "    rows, _ := db.Query(query)",
+      '    http.Get("https://example.com")',
+      "}",
+    ].join("\n"),
+    rust: [
+      "use std::process::Command;",
+      "fn main() {",
+      '    let name = "Bogdan";',
+      '    let value: Option<i32> = None;',
+      "    let number = value.unwrap();",
+      '    let query = format!("SELECT * FROM users WHERE name = \'{}\'", name);',
+      '    Command::new("sh").arg("-c").arg(name);',
+      "    unsafe { let p = &number as *const i32; }",
+      "}",
+    ].join("\n"),
+    html: [
+      "<!DOCTYPE html>",
+      '<html lang="ru">',
+      "<head><title>Пример страницы</title></head>",
+      "<body>",
+      '  <a href="https://example.com" target="_blank">Открыть</a>',
+      '  <button onclick="sendForm()">Отправить</button>',
+      '  <iframe src="https://example.com/widget"></iframe>',
+      "  <script>",
+      "    eval(userInput);",
+      "  </script>",
+      "</body>",
+      "</html>",
+    ].join("\n"),
+    sql: [
+      "SELECT * FROM users;",
+      "DELETE FROM users;",
+      "UPDATE users SET role = 'admin';",
+      "SELECT id, name FROM orders WHERE id = NULL;",
+      "DROP TABLE logs;",
+    ].join("\n"),
+  };
+
+  /* ---------- Определение языка и уверенности ---------- */
   function detectLanguage(code) {
-    // Сильные признаки HTML-документа
-    if (/<!doctype\s+html|<html\b|<head\b|<body\b|<script\b|<style\b|<iframe\b|<form\b|<meta\b/i.test(code)) return "html";
+    const cnt = (re) => (code.match(re) || []).length;
+    const scores = { html: 0, sql: 0, cpp: 0, csharp: 0, java: 0, c: 0, ts: 0, js: 0, python: 0, php: 0, go: 0, rust: 0 };
 
-    const count = (re) => (code.match(re) || []).length;
+    scores.html =
+      cnt(/<!doctype\s+html/gi) * 12 +
+      cnt(/<\/?(?:html|head|body|div|span|section|main|header|footer|nav|form|input|button|meta|link|script|style|iframe|img|a|p|ul|ol|li|table|tr|td|th|h[1-6]|label|select|textarea|article|canvas|video|audio)\b/gi) * 2 +
+      cnt(/<\/[a-z][a-z0-9-]*>/gi) * 2 +
+      cnt(/<script\b/gi) * 3 +
+      cnt(/<meta\b/gi) * 3 +
+      cnt(/\bclass=["'][^"']+["']/gi) * 2;
 
-    const pyHints = count(/(^|\n)\s*(?:from\s+[\w.]+\s+import\s|import\s+[\w.]+\b|async\s+def\s|def\s+\w+\s*\(|class\s+\w+[^:\n]*:)/g)
-      + count(/(^|\n)\s*(?:if|elif|for|while|with|try|except|else)\b[^\n]*:\s*$/gm) * 2
-      + count(/\b(?:elif|None|self\.|True|False)\b/g)
-      + count(/\bprint\s*\(/g) * 2
-      + count(/\b(?:requests\.(?:get|post|put|patch|delete)|pickle\.\w+|yaml\.\w+|hashlib\.\w+|subprocess\.\w+|os\.system)\b/g) * 2
-      + count(/(?:^|\n)\s*(?:password|api_key|token)\s*=\s*["']/gi)
-      + count(/\.(?:execute|executemany)\s*\(\s*(?:f["']|["'])/g) * 2
-      + count(/\b(?:verify\s*=\s*False|debug\s*=\s*True)\b/g) * 2
-      + count(/(?:^|\n)[ \t]*(?:async\s+)?(?:def\s+\w+\s*\([^\n]*\)|class\s+\w+[^\n]*)\s*:\s*$/gm) * 3;
+    scores.sql =
+      cnt(/\b(?:SELECT|INSERT\s+INTO|UPDATE|DELETE\s+FROM|CREATE\s+(?:TABLE|DATABASE|INDEX|VIEW)|ALTER\s+TABLE|DROP\s+(?:TABLE|DATABASE|SCHEMA|INDEX)|JOIN|WHERE|GROUP\s+BY|ORDER\s+BY|HAVING|VALUES)\b/gi) * 2 +
+      cnt(/\bFROM\b/gi) +
+      cnt(/;\s*$/gm);
+    if (/\b(?:const|let|var|function|=>|def |class |#include|<\?php|func |fn |public\s+|private\s+|import\s+java|using\s+System)\b/.test(code)) {
+      scores.sql *= 0.2;
+    }
 
-    const jsHints = count(/\b(?:const|let|var|function|return|=>|document\.|window\.|console\.|addEventListener|querySelector|querySelectorAll|JSON\.|async|await|new\s+[A-Z]\w*)\b/g)
-      + count(/=>/g) * 2
-      + count(/;\s*$/gm)
-      + count(/\b(?:eval|new\s+Function|setTimeout|setInterval|fetch|localStorage|innerHTML|postMessage)\b/g) * 2;
+    scores.cpp =
+      cnt(/^\s*#\s*include\s*<(?:iostream|vector|string|algorithm|map|set|unordered_map|unordered_set|memory|fstream|sstream|utility|iomanip|queue|stack|deque|array|thread|mutex|chrono|cmath|cstdio|cstring|cstdlib|optional|variant|tuple)>/gm) * 8 +
+      cnt(/\busing\s+namespace\s+\w+\s*;/g) * 4 +
+      cnt(/\bstd::\w+/g) * 2 +
+      cnt(/\b(?:cout|cin|cerr)\s*<</g) * 4 +
+      cnt(/\btemplate\s*</g) * 4 +
+      cnt(/\b(?:public|private|protected)\s*:/g) * 2 +
+      cnt(/\bnullptr\b/g) * 3 +
+      cnt(/\b(?:vector|map|set|unique_ptr|shared_ptr|optional|string)\s*</g) * 2 +
+      cnt(/\b(?:int|void)\s+main\s*\(/g) * 3 +
+      cnt(/::/g);
 
-    const htmlTags = count(/<[a-z][a-z0-9-]*(?:\s[^>]*)?>/gi);
+    scores.c =
+      cnt(/^\s*#\s*include\s*<(?:stdio|stdlib|string|stdint|stdbool|math|ctype|time|limits|assert|errno|conio)\.h>/gm) * 8 +
+      cnt(/\b(?:printf|scanf|fprintf|sprintf|snprintf|fscanf|puts|gets)\s*\(/g) * 3 +
+      cnt(/\b(?:malloc|calloc|realloc|free)\s*\(/g) * 3 +
+      cnt(/\btypedef\s+struct\b/g) * 3 +
+      cnt(/\bint\s+main\s*\(/g) * 2;
+    // Если включён C++, явно видимые std::/cout/using namespace перевешивают C
+    if (scores.cpp >= 8 && scores.cpp > scores.c) scores.c *= 0.5;
 
-    // JS-код может содержать HTML-шаблоны, поэтому сравниваем счётчики признаков
-    if (htmlTags >= 1 && htmlTags > jsHints && pyHints <= jsHints) return "html";
-    if (pyHints > jsHints && pyHints >= 2) return "python";
-    return "js";
+    scores.csharp =
+      cnt(/\busing\s+System(?:\.[\w.]+)?\s*;/g) * 6 +
+      cnt(/\bConsole\.(?:WriteLine|Write|ReadLine|ReadKey)\b/g) * 5 +
+      cnt(/\bpublic\s+static\s+void\s+Main\s*\(/g) * 6 +
+      cnt(/\bstatic\s+(?:async\s+)?(?:Task|void)\s+Main\s*\(/g) * 5 +
+      cnt(/\{\s*get\s*;\s*set\s*;\s*\}/g) * 5 +
+      cnt(/\basync\s+Task\b/g) * 3 +
+      cnt(/\b(?:List|Dictionary|IEnumerable|Task|StringBuilder|HashSet)<[^>]+>/g) * 2 +
+      cnt(/\bnamespace\s+[\w.]+\s*(?:;|\{)/g) * 2 +
+      cnt(/\bstring\[\]\s+args\b/g) * 3 +
+      cnt(/\bvar\s+\w+\s*=\s*new\b/g) * 2 +
+      cnt(/@"/g) + cnt(/\$"[^"]*"/g) * 2;
+
+    scores.java =
+      cnt(/^\s*import\s+java(?:x)?\.\w+/gm) * 7 +
+      cnt(/\bSystem\.out\.print(?:ln|f)?\s*\(/g) * 5 +
+      cnt(/\bpublic\s+static\s+void\s+main\s*\(\s*String\s*\[\]\s*\w+/g) * 6 +
+      cnt(/@Override\b/g) * 4 +
+      cnt(/\b(?:ArrayList|HashMap|HashSet|List|Map)<[^>]+>/g) * 2 +
+      cnt(/\bnew\s+(?:Scanner|ArrayList|HashMap|HashSet)\b/g) * 2 +
+      cnt(/\bString\[\]\s+args\b/g) * 3 +
+      cnt(/\btry\s*\(/g) * 2 +
+      cnt(/\b(?:public|private|protected)\s+(?:static\s+)?(?:final\s+)?(?:class|interface|enum)\b/g) * 2 +
+      cnt(/\bpackage\s+[\w.]+\s*;/g) * 3;
+
+    scores.python =
+      cnt(/(?:^|\n)\s*(?:from\s+[\w.]+\s+import\s|import\s+[\w.]+\b|async\s+def\s|def\s+\w+\s*\(|class\s+\w+[^:\n]*:)/g) * 3 +
+      cnt(/(?:^|\n)\s*(?:if|elif|for|while|with|try|except|else)\b[^\n]*:\s*$/gm) * 2 +
+      cnt(/\b(?:elif|None|self\.|True|False)\b/g) +
+      cnt(/\bprint\s*\(/g) * 2 +
+      cnt(/\b(?:requests\.(?:get|post|put|patch|delete)|pickle\.\w+|yaml\.\w+|hashlib\.\w+|subprocess\.\w+|os\.system)\b/g) * 2 +
+      cnt(/\b(?:verify\s*=\s*False|debug\s*=\s*True)\b/g) * 2 +
+      cnt(/\.(?:execute|executemany)\s*\(\s*(?:f["']|["'])/g) * 2 +
+      cnt(/(?:^|\n)[ \t]*(?:async\s+)?(?:def\s+\w+\s*\([^\n]*\)|class\s+\w+[^\n]*)\s*:\s*$/gm) * 3;
+
+    scores.php =
+      cnt(/<\?php\b/gi) * 12 +
+      cnt(/\$[A-Za-z_]\w*/g) * 2 +
+      cnt(/\bfunction\s+\w*\s*\([^)]*\$[^)]*\)/g) * 3 +
+      cnt(/\becho\b/g) * 2 +
+      cnt(/\b(?:mysqli_|PDO|preg_match|strlen|array_map|var_dump)\b/g) * 2 +
+      cnt(/->\w+/g) * 2 +
+      cnt(/=>/g) * 2 +
+      cnt(/\b(?:include|require)(?:_once)?\b/g) * 2 +
+      cnt(/\$_(?:GET|POST|REQUEST|COOKIE|SESSION|SERVER)\b/g) * 3 +
+      cnt(/\$this->/g) * 3;
+
+    scores.go =
+      cnt(/^\s*package\s+\w+/gm) * 8 +
+      cnt(/\bfunc\s+(?:\([^)]*\)\s*)?\w+\s*\(/g) * 4 +
+      cnt(/:=/g) * 3 +
+      cnt(/\bfmt\.\w+/g) * 3 +
+      cnt(/\b(?:defer|chan)\b/g) * 2 +
+      cnt(/\bgo\s+func\b/g) * 3 +
+      cnt(/\berr\s*!=\s*nil\b/g) * 3 +
+      cnt(/\bfunc\s+main\s*\(\)/g) * 3 +
+      cnt(/\bfor\s+[^;\n]*:=\s*range\b/g) * 5 +
+      cnt(/\bmake\s*\(\s*(?:map|chan|\[\])/g) * 2;
+
+    scores.rust =
+      cnt(/\bfn\s+\w+\s*\(/g) * 5 +
+      cnt(/\blet\s+mut\b/g) * 4 +
+      cnt(/\buse\s+std::/g) * 5 +
+      cnt(/\bimpl\b[^;\n]*\{/g) * 3 +
+      cnt(/\b(?:println!|format!|vec!|panic!|assert_eq!)\b/g) * 4 +
+      cnt(/&mut\b/g) * 3 +
+      cnt(/\b(?:Option|Result|Vec|Box)<[^>]*>/g) * 3 +
+      cnt(/->\s*(?:Result|Option|[A-Z]\w*)/g) * 2 +
+      cnt(/\.unwrap\s*\(\s*\)/g) * 2 +
+      cnt(/\bmatch\s+[^{]+\{/g) * 2;
+
+    scores.js =
+      cnt(/\b(?:const|let|var|function|return|=>|class|async|await)\b/g) +
+      cnt(/=>/g) * 2 +
+      cnt(/\b(?:document|window|console|JSON|Math|Array|Object|Promise|localStorage)\./g) * 2 +
+      cnt(/\b(?:require|module\.exports|export\s+default|import\s+.+\s+from)\b/g) * 2 +
+      cnt(/;\s*$/gm) * 0.25 +
+      cnt(/\b(?:eval|fetch|setTimeout|setInterval|innerHTML|postMessage)\b/g) * 2 +
+      cnt(/\b(?:true|false|null|undefined)\b/g) * 0.5;
+
+    scores.ts =
+      cnt(/\b(?:interface|type)\s+\w+(?:<[^>]+>)?\s*(?:=|extends|\{)/g) * 4 +
+      cnt(/\b(?:enum|implements|readonly|declare|abstract|keyof|infer|namespace)\b/g) * 2 +
+      cnt(/:\s*(?:string|number|boolean|void|any|unknown|never|object|bigint|symbol|Date|Promise<[^>]+>|Array<[^>]+>|Record<[^>]+>)\b/g) * 3 +
+      cnt(/\b(?:public|private|protected)\s+\w+\s*:\s*(?:string|number|boolean)/g) * 3 +
+      cnt(/\bas\s+(?:const|string|number|boolean|unknown|any|[A-Z]\w*)/g) * 3 +
+      cnt(/\b(?:import|export)\s+type\b/g) * 4 +
+      cnt(/<[A-Z]\w*(?:\s+extends\s+\w+)?>\s*\(/g) * 2;
+
+    // JSX/TSX: шаблоны с className и хуки — это код, а не HTML-документ
+    if (/\b(?:className=|useState\s*\(|useEffect\s*\(|React\.|=>\s*\(?\s*<)/.test(code)) {
+      scores.js += 4;
+      scores.ts += 4;
+    }
+    // TypeScript — надмножество JS, поэтому при явных TS-признаках даём ему приоритет
+    if (scores.ts >= 2) scores.ts += 2;
+
+    const order = ["ts", "cpp", "csharp", "java", "c", "php", "go", "rust", "sql", "html", "python", "js"];
+    let best = "js";
+    let bestScore = 0;
+    let second = 0;
+    order.forEach((lang) => {
+      const s = scores[lang];
+      if (s > bestScore) {
+        second = bestScore;
+        bestScore = s;
+        best = lang;
+      } else if (s > second) {
+        second = s;
+      }
+    });
+
+    if (bestScore <= 0) return { lang: "js", confidence: 0, scores: scores };
+    let confidence = second > 0 ? Math.round((bestScore / (bestScore + second)) * 100) : 99;
+    confidence = Math.max(35, Math.min(99, confidence));
+    return { lang: best, confidence: confidence, scores: scores };
   }
 
-  // Возвращает диапазоны содержимого исполняемых <script> в HTML
+  /* ---------- Служебные функции ---------- */
   function getScriptRanges(code) {
     const ranges = [];
     const re = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
@@ -390,7 +382,6 @@
     return starts;
   }
 
-  // Возвращает номер строки (с 1), используя двоичный поиск по началам строк
   function lineNumberAt(starts, index) {
     let lo = 0;
     let hi = starts.length - 1;
@@ -409,7 +400,15 @@
   }
 
   function analyze(code, langChoice) {
-    const lang = langChoice === "auto" ? detectLanguage(code) : langChoice;
+    let lang = langChoice;
+    let confidence = null;
+    if (langChoice === "auto") {
+      const det = detectLanguage(code);
+      lang = det.lang;
+      confidence = det.confidence;
+    }
+    if (!LANG_LABELS[lang]) lang = "js";
+
     const activeRules = RULES.filter((rule) => {
       if (rule.langs.indexOf(lang) !== -1) return true;
       if (lang === "html" && rule.langs.indexOf("js") !== -1) return true;
@@ -442,17 +441,12 @@
       const key = rule.id + ":" + line;
       if (seen.has(key)) return;
       seen.add(key);
-      findings.push({
-        rule: rule,
-        line: line,
-        excerpt: lineTextAt(code, starts, line),
-      });
+      findings.push({ rule: rule, line: line, excerpt: lineTextAt(code, starts, line) });
     }
 
     activeRules.forEach((rule) => {
       const isJsOnly = rule.langs.indexOf("js") !== -1 && rule.langs.indexOf("html") === -1;
       if (lang === "html" && isJsOnly) {
-        // В HTML JS-правила применяем только к содержимому <script>, а не к тексту страницы
         scriptRanges.forEach((range) => {
           collectIndices(rule, range.code).forEach((index) => pushFinding(rule, range.start + index));
         });
@@ -468,6 +462,7 @@
 
     return {
       lang: lang,
+      confidence: confidence,
       lines: lines,
       rulesChecked: activeRules.length,
       findings: findings,
@@ -482,7 +477,11 @@
     return node;
   }
 
-  const LANG_LABELS = { js: "JavaScript", html: "HTML", python: "Python" };
+  function langStat(data) {
+    const label = LANG_LABELS[data.lang] || data.lang;
+    if (data.confidence === null || data.confidence === undefined) return "Язык: " + label + " · выбран вручную";
+    return "Язык: " + label + " · уверенность " + data.confidence + "%";
+  }
 
   function renderSummary(state, data) {
     summaryEl.replaceChildren();
@@ -494,8 +493,8 @@
 
     if (state === "empty") {
       badge.textContent = "Готов к работе";
-      title.textContent = "Проверьте код на типичные уязвимости";
-      text.textContent = "Вставьте фрагмент кода в поле слева и нажмите «Проверить код». Или нажмите «Пример с ошибками», чтобы посмотреть, как работает анализ.";
+      title.textContent = "Привет! Давай проверим код на ошибки и уязвимости";
+      text.textContent = "Вставь фрагмент кода в поле слева и нажми «Проверить код». Или нажми «Пример с ошибками» — покажу, как это работает. Язык определю сам, а если ошибусь — выбери вручную в списке.";
       summaryEl.append(badge, title, text);
       return;
     }
@@ -506,14 +505,14 @@
 
     if (total === 0) {
       summaryEl.className = "audit-summary audit-summary--ok";
-      badge.textContent = "Уязвимостей не найдено";
-      title.textContent = "Явных проблем не найдено";
-      text.textContent = "Проверка по типовым правилам не выявила ошибок в этом фрагменте. Это не гарантия полной безопасности: логику приложения и настройки сервера стоит проверять отдельно.";
+      badge.textContent = "Уязвимостей не нашёл";
+      title.textContent = "Привет! По типовым правилам тут чисто";
+      text.textContent = "Проверка не нашла типичных ошибок и уязвимостей в этом фрагменте. Но это не гарантия полной безопасности: логику приложения и настройки сервера всё равно стоит проверить отдельно.";
       const stats = el("div", "audit-summary-stats");
       stats.append(
         el("span", "audit-stat", "Строк: " + data.lines),
         el("span", "audit-stat", "Правил: " + data.rulesChecked),
-        el("span", "audit-stat", "Язык: " + (LANG_LABELS[data.lang] || data.lang))
+        el("span", "audit-stat", langStat(data))
       );
       summaryEl.append(badge, title, text, stats);
       return;
@@ -521,11 +520,11 @@
 
     const hasCritical = counts.critical > 0;
     summaryEl.className = "audit-summary audit-summary--" + (hasCritical ? "critical" : "warning");
-    badge.textContent = "Найдено проблем: " + total;
-    title.textContent = hasCritical ? "Есть критичные проблемы" : "Есть замечания по безопасности и качеству";
+    badge.textContent = "Нашёл проблем: " + total;
+    title.textContent = hasCritical ? "Ой, тут есть критичные проблемы" : "Есть над чем поработать";
     text.textContent = hasCritical
-      ? "Сначала исправьте критические находки: они чаще всего приводят к утечке данных или выполнению чужого кода."
-      : "Критичных находок нет, но на найденные пункты стоит обратить внимание до публикации проекта.";
+      ? "Сначала давай разберёмся с критичными находками: они чаще всего ведут к утечке данных, выполнению чужого кода, падению программы или ошибке компиляции."
+      : "Критичных находок нет, но на эти пункты лучше взглянуть до публикации проекта.";
 
     const stats = el("div", "audit-summary-stats");
     stats.append(
@@ -533,7 +532,7 @@
       el("span", "audit-stat audit-stat--warning", "Важно: " + counts.warning),
       el("span", "audit-stat audit-stat--info", "Замечаний: " + counts.info),
       el("span", "audit-stat", "Строк: " + data.lines),
-      el("span", "audit-stat", "Язык: " + (LANG_LABELS[data.lang] || data.lang))
+      el("span", "audit-stat", langStat(data))
     );
 
     const copyBtn = el("button", "btn btn-ghost btn-sm audit-copy", "Скопировать отчёт");
@@ -568,7 +567,7 @@
   }
 
   function reportText(data) {
-    const lines = ["Код-аудит: найдено проблем — " + data.findings.length, ""];
+    const lines = ["Код-аудит (язык: " + (LANG_LABELS[data.lang] || data.lang) + "): найдено проблем — " + data.findings.length, ""];
     data.findings.forEach((item, i) => {
       lines.push(
         (i + 1) + ". [" + SEVERITY[item.rule.severity].label + "] строка " + item.line + ": " + item.rule.title,
@@ -608,14 +607,11 @@
         ok = false;
       }
     }
-    const original = "Скопировать отчёт";
     btn.textContent = ok ? "Отчёт скопирован" : "Не удалось скопировать";
-    setTimeout(() => { btn.textContent = original; }, 2200);
+    setTimeout(() => { btn.textContent = "Скопировать отчёт"; }, 2200);
   }
 
   /* ---------- Запуск проверки ---------- */
-  let lastData = null;
-
   function updateMeta() {
     const value = codeEl.value;
     const lines = value ? value.split(/\r?\n/).length : 0;
@@ -627,14 +623,15 @@
     const lang = langEl ? langEl.value : "auto";
     updateMeta();
     if (!code.trim()) {
-      lastData = null;
       renderSummary("empty");
       findingsEl.replaceChildren();
       return;
     }
     const data = analyze(code, lang);
-    lastData = data;
-    renderSummary(data.findings.length === 0 ? "ok" : (data.findings.some((f) => f.rule.severity === "critical") ? "critical" : "warning"), data);
+    renderSummary(
+      data.findings.length === 0 ? "ok" : (data.findings.some((f) => f.rule.severity === "critical") ? "critical" : "warning"),
+      data
+    );
     renderFindings(data.findings);
   }
 
@@ -659,7 +656,6 @@
     clearBtn.addEventListener("click", () => {
       codeEl.value = "";
       updateMeta();
-      lastData = null;
       renderSummary("empty");
       findingsEl.replaceChildren();
       codeEl.focus();
@@ -668,15 +664,19 @@
 
   if (sampleBtn) {
     sampleBtn.addEventListener("click", () => {
-      if (langEl) langEl.value = "js";
-      codeEl.value = SAMPLE_CODE;
+      let lang = langEl ? langEl.value : "js";
+      if (lang === "auto") {
+        lang = "js";
+        if (langEl) langEl.value = "js";
+      }
+      codeEl.value = SAMPLES[lang] || SAMPLES.js;
       runAudit();
     });
   }
 
-  // Стартовое состояние: показываем пример и результаты, чтобы инструмент был понятен сразу
+  // Стартовое состояние: показываем JS-пример, чтобы инструмент был понятен сразу
   if (langEl) langEl.value = "js";
-  codeEl.value = SAMPLE_CODE;
+  codeEl.value = SAMPLES.js;
   updateMeta();
   runAudit();
 })();

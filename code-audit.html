@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' 'unsafe-inline' file:; img-src 'self' data: file:; font-src 'self' file:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <title>Код-аудит онлайн — бесплатная проверка кода на уязвимости | Богдан Ходыкин</title>
-  <meta name="description" content="Бесплатный инструмент для проверки JavaScript, HTML и Python кода на типичные ошибки и уязвимости. Работает прямо в браузере: код никуда не отправляется.">
+  <title>Код-аудит онлайн — проверка кода на ошибки и уязвимости (12 языков) | Богдан Ходыкин</title>
+  <meta name="description" content="Бесплатный инструмент для проверки кода на 12 языках: JavaScript, TypeScript, Python, C++, C#, C, Java, PHP, Go, Rust, HTML и SQL. Сам определит язык, найдёт ошибки и уязвимости, объяснит простыми словами. Работает в браузере.">
   <link rel="canonical" href="https://bogdanpro2288-stack.github.io/code-audit.html">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="ru_RU">
   <meta property="og:site_name" content="Богдан Ходыкин">
-  <meta property="og:title" content="Код-аудит онлайн — бесплатная проверка кода на уязвимости">
-  <meta property="og:description" content="Проверьте JavaScript, HTML и Python код на типичные ошибки и уязвимости прямо в браузере. Бесплатно и без отправки кода на сервер.">
+  <meta property="og:title" content="Код-аудит онлайн — проверка кода на ошибки и уязвимости (12 языков)">
+  <meta property="og:description" content="12 языков: JavaScript, TypeScript, Python, C++, C#, C, Java, PHP, Go, Rust, HTML и SQL. Инструмент сам определит язык, найдёт ошибки и уязвимости и объяснит простыми словами.">
   <meta property="og:url" content="https://bogdanpro2288-stack.github.io/code-audit.html">
   <meta property="og:image" content="https://bogdanpro2288-stack.github.io/assets/og-cover.png">
   <meta property="og:image:width" content="1200">
@@ -70,7 +70,7 @@
           </nav>
           <span class="eyebrow">Бесплатный инструмент</span>
           <h1>Код-аудит онлайн</h1>
-          <p>Найдите типичные ошибки и потенциальные уязвимости в коде до публикации. Вставьте фрагмент на JavaScript, HTML или Python — проверка пройдёт прямо в браузере, без отправки кода на сервер.</p>
+          <p>12 языков: JavaScript, TypeScript, Python, C++, C#, C, Java, PHP, Go, Rust, HTML и SQL. Вставь фрагмент кода — сначала определю язык и уверенность, а потом найду ошибки, баги и уязвимости. Всё происходит прямо в браузере, код никуда не отправляется.</p>
         </div>
       </div>
     </section>
@@ -85,8 +85,17 @@
                 <select id="auditLang">
                   <option value="auto">Определить автоматически</option>
                   <option value="js">JavaScript</option>
-                  <option value="html">HTML</option>
+                  <option value="ts">TypeScript</option>
                   <option value="python">Python</option>
+                  <option value="cpp">C++</option>
+                  <option value="csharp">C#</option>
+                  <option value="c">C</option>
+                  <option value="java">Java</option>
+                  <option value="php">PHP</option>
+                  <option value="go">Go</option>
+                  <option value="rust">Rust</option>
+                  <option value="html">HTML</option>
+                  <option value="sql">SQL</option>
                 </select>
               </label>
               <div class="audit-toolbar-actions">
@@ -96,7 +105,7 @@
             </div>
 
             <label class="sr-only" for="auditCode">Код для проверки</label>
-            <textarea class="audit-code" id="auditCode" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Вставьте сюда фрагмент кода на JavaScript, HTML или Python..."></textarea>
+            <textarea class="audit-code" id="auditCode" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Вставь сюда код на одном из 12 языков: JS, TypeScript, Python, C++, C#, C, Java, PHP, Go, Rust, HTML или SQL..."></textarea>
 
             <div class="audit-editor-foot">
               <span class="audit-meta" id="auditMeta">Строк: 0 · Символов: 0</span>
@@ -114,8 +123,8 @@
           <aside class="audit-results reveal" style="--d:.08s" aria-label="Результаты проверки">
             <div class="audit-summary audit-summary--empty" id="auditSummary" aria-live="polite">
               <span class="audit-summary-badge">Готов к работе</span>
-              <h2>Проверьте код на типичные уязвимости</h2>
-              <p>Вставьте фрагмент кода слева и нажмите «Проверить код». Или нажмите «Пример с ошибками», чтобы посмотреть, как работает анализ.</p>
+              <h2>Привет! Давай проверим код на ошибки и уязвимости</h2>
+              <p>Вставь фрагмент кода слева и нажми «Проверить код». Или нажми «Пример с ошибками» — покажу, как это работает. Язык определю сам, а если ошибусь — выбери вручную в списке.</p>
             </div>
             <div class="audit-findings" id="auditFindings"></div>
           </aside>
@@ -123,7 +132,7 @@
 
         <div class="audit-disclaimer reveal">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>
-          <p><strong>Важно:</strong> инструмент выполняет статическую проверку по типовым правилам и не заменяет полноценный аудит безопасности. Он не запускает код, не сканирует сайты по ссылке и не гарантирует отсутствие всех уязвимостей — логику приложения и настройки сервера стоит проверять отдельно.</p>
+          <p><strong>Важно:</strong> инструмент выполняет статическую проверку по типовым правилам и не заменяет компилятор или полноценный аудит безопасности. Он не запускает код, не сканирует сайты по ссылке и не гарантирует отсутствие всех уязвимостей — логику приложения и настройки сервера всё равно стоит проверять отдельно.</p>
         </div>
 
         <div class="audit-help reveal">
@@ -144,41 +153,43 @@
         <div class="section-head reveal">
           <span class="eyebrow">Как это работает</span>
           <h2>Три шага до понятного отчёта</h2>
-          <p>Ни регистрации, ни установки, ни отправки данных. Всё выполняется у вас в браузере.</p>
+          <p>Ни регистрации, ни установки, ни отправки данных. Всё выполняется у тебя в браузере.</p>
         </div>
 
         <div class="steps-grid audit-steps">
           <article class="step-card reveal">
             <span class="step-num">1</span>
-            <h3>Вставьте код</h3>
-            <p>Фрагмент JavaScript, HTML-страницы или Python-скрипта. Язык можно выбрать вручную или оставить автоопределение.</p>
+            <h3>Вставь код</h3>
+            <p>Фрагмент на любом из 12 языков. Инструмент сначала сам определит язык и покажет уверенность; если ошибётся — язык можно выбрать вручную.</p>
           </article>
           <article class="step-card reveal" style="--d:.08s">
             <span class="step-num">2</span>
-            <h3>Нажмите «Проверить код»</h3>
-            <p>Анализатор прогонит код по десяткам правил: опасные функции, утечка секретов, XSS, SQL-инъекции, небезопасные настройки.</p>
+            <h3>Нажми «Проверить код»</h3>
+            <p>Анализатор прогонит код по десяткам правил: опасные функции, утечка секретов, XSS, SQL-инъекции, баги циклов и деления, ошибки компиляции.</p>
           </article>
           <article class="step-card reveal" style="--d:.16s">
             <span class="step-num">3</span>
-            <h3>Получите отчёт</h3>
-            <p>Каждая находка содержит уровень риска, номер строки, объяснение и конкретный совет по исправлению. Отчёт можно скопировать.</p>
+            <h3>Получи отчёт</h3>
+            <p>Каждая находка — простыми словами: уровень риска, номер строки, фрагмент кода, объяснение и конкретный совет, как исправить. Отчёт можно скопировать.</p>
           </article>
         </div>
 
-        <div class="audit-scope-list reveal">
-          <div class="audit-scope">
-            <strong>JavaScript</strong>
-            <span>eval и new Function, innerHTML, секреты в коде, localStorage, postMessage, отладочный вывод.</span>
-          </div>
-          <div class="audit-scope">
-            <strong>HTML</strong>
-            <span>Inline-обработчики, target="_blank" без noopener, iframe без sandbox, javascript:-ссылки, отсутствие CSP, встроенные скрипты.</span>
-          </div>
-          <div class="audit-scope">
-            <strong>Python</strong>
-            <span>eval/exec, shell=True и os.system, SQL-инъекции, pickle/yaml.load, verify=False, debug=True, слабые хеши, запросы без timeout.</span>
-          </div>
+        <h3 class="audit-langs-title reveal">12 языков, которые я понимаю</h3>
+        <div class="audit-lang-cloud reveal">
+          <span class="audit-lang-pill">JavaScript</span>
+          <span class="audit-lang-pill">TypeScript</span>
+          <span class="audit-lang-pill">Python</span>
+          <span class="audit-lang-pill">C++</span>
+          <span class="audit-lang-pill">C#</span>
+          <span class="audit-lang-pill">C</span>
+          <span class="audit-lang-pill">Java</span>
+          <span class="audit-lang-pill">PHP</span>
+          <span class="audit-lang-pill">Go</span>
+          <span class="audit-lang-pill">Rust</span>
+          <span class="audit-lang-pill">HTML</span>
+          <span class="audit-lang-pill">SQL</span>
         </div>
+        <p class="audit-langs-note reveal">Для каждого языка — свой набор правил: от XSS и SQL-инъекций до целочисленного деления, утечек памяти и опасных команд. Язык определяется автоматически по синтаксису, а уверенность показывается в отчёте.</p>
       </div>
     </section>
 
@@ -211,6 +222,7 @@
 
   <script src="config.js" defer></script>
   <script src="script.js" defer></script>
+  <script src="code-audit-rules.js" defer></script>
   <script src="code-audit.js" defer></script>
 </body>
 </html>
