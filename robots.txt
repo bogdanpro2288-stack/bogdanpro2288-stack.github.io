@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+
+Sitemap: https://bogdanpro2288-stack.github.io/sitemap.xml
