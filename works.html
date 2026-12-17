@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' 'unsafe-inline' file:; img-src 'self' data: file:; font-src 'self' file:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Работы и проекты — портфолио | Богдан Ходыкин</title>
+  <meta name="description" content="Примеры работ: сайты, скрипты и Telegram-боты. Проекты можно открыть и посмотреть вживую.">
+  <meta name="theme-color" content="#070a16">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="stylesheet" href="styles.css">
+  <script src="js-init.js"></script>
+</head>
+<body>
+
+  <div class="bg-decor" aria-hidden="true"></div>
+
+  <header class="site-header" id="header">
+    <div class="container header-inner">
+      <a class="fl-link" data-link="flUrl" href="https://www.fl.ru/users/bogdanxodykin20" target="_blank" rel="noopener noreferrer" aria-label="Профиль Богдана Ходыкина на FL.ru — откроется в новой вкладке">
+        <span class="fl-mark" aria-hidden="true">FL</span>
+        <span class="fl-text">Профиль на <strong>FL.ru</strong></span>
+        <svg class="icon fl-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+      </a>
+
+      <nav class="nav" id="nav" aria-label="Основная навигация">
+        <a href="services.html">Услуги</a>
+        <a href="works.html" class="is-current" aria-current="page">Работы</a>
+        <a href="services.html#calculator">Калькулятор</a>
+        <a href="about.html">Обо мне</a>
+        <a href="contacts.html">Контакты</a>
+        <a class="nav-cta-mobile btn btn-primary" data-link="telegramUrl" href="https://t.me/username" target="_blank" rel="noopener noreferrer">Написать в Telegram</a>
+      </nav>
+
+      <div class="header-actions">
+        <a class="btn btn-primary btn-sm header-cta" data-link="telegramUrl" href="https://t.me/username" target="_blank" rel="noopener noreferrer">
+          Написать мне
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+        </a>
+        <button class="nav-toggle" id="navToggle" type="button" aria-label="Открыть меню" aria-expanded="false" aria-controls="nav">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="page-hero">
+      <div class="container">
+        <div class="section-head reveal">
+          <nav class="breadcrumbs" aria-label="Хлебные крошки">
+            <a href="index.html">Главная</a>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">Работы</span>
+          </nav>
+          <span class="eyebrow">Портфолио</span>
+          <h1>Мои работы</h1>
+          <p>Проекты для заказчиков и собственные практические работы. Каждую можно открыть и посмотреть вживую — а фильтр поможет выбрать направление.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="works-list">
+      <div class="container">
+        <div class="filters reveal" id="worksFilters" role="group" aria-label="Фильтр работ">
+          <button class="filter-btn is-active" type="button" data-filter="all" aria-pressed="true">Все</button>
+          <button class="filter-btn" type="button" data-filter="web" aria-pressed="false">Сайты</button>
+          <button class="filter-btn" type="button" data-filter="code" aria-pressed="false">Программирование</button>
+          <button class="filter-btn" type="button" data-filter="bot" aria-pressed="false">Telegram-боты</button>
+        </div>
+
+        <div class="works-grid" id="worksGrid"></div>
+        <noscript>
+          <p class="works-empty">Для отображения работ включите JavaScript в браузере.</p>
+        </noscript>
+      </div>
+    </section>
+
+    <section class="section" id="cta">
+      <div class="container">
+      <div class="contact-panel reveal">
+        <div class="contact-glow" aria-hidden="true"></div>
+        <span class="eyebrow">Контакты</span>
+        <h2>Есть задача? Давайте обсудим</h2>
+        <p>Напишите пару слов о том, что нужно сделать. Отвечу, задам уточняющие вопросы и предложу решение со сроком и стоимостью.</p>
+        <div class="contact-actions">
+          <a class="btn btn-primary btn-lg" data-link="telegramUrl" href="https://t.me/username" target="_blank" rel="noopener noreferrer">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+            <span>Telegram</span>
+            <span class="btn-sub" data-text="telegramHandle">@username</span>
+          </a>
+          <a class="btn btn-ghost btn-lg" data-link="email" href="mailto:you@example.com">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>
+            <span data-text="email">you@example.com</span>
+          </a>
+        </div>
+        <p class="contact-note">Обычно отвечаю в течение дня. Можно писать сразу с примерами или ссылками — так быстрее пойму задачу.</p>
+      <p class="privacy-note"><a href="privacy.html">Политика конфиденциальности</a></p>
+      </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="config.js" defer></script>
+  <script src="script.js" defer></script>
+</body>
+</html>
